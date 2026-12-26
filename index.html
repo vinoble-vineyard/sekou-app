@@ -155,10 +155,10 @@ table.koji tr.tot td{font-weight:700;font-size:16px}
 <section id="startPage" class="wrap">
   <div class="hero"><h1>設備施工見積もり作成アプリ</h1>
     <p>JW CADの図面から、立面図・資材の数量・施工見積り・見積書・請求書・工事請負契約書を作ります。</p>
-    <a class="bigbtn" href="#estimate">見積もり作成</a></div>
+    <a class="bigbtn" href="#estimate">見積もり作成</a><p id="lastDw" class="note" style="margin:14px 0 0"></p></div>
   <div class="card"><h2>発行者マスター</h2><p class="lead">見積書・請求書・契約書・変更理由書に印字する発行者（受注者）を登録します。複数登録でき、見積もりごとに選べます。「既定」の発行者が最初に選ばれます。</p>
     <div id="issList"></div><div id="issForm"></div></div>
-  <div class="card"><h2>保存データの引っ越し</h2><p class="lead">発行者・見積り・契約書・地図の位置合わせなどは、このブラウザの中だけに保存されます。別の開き方（ファイルとURL）や別のパソコンに移すときは、元の画面で「書き出す」、移す先で「読み込む」を使います。読み込むと、同じ項目は上書きされます。</p>
+  <div class="card"><h2>保存データの引っ越し</h2><p class="lead">発行者・見積り・契約書・地図の位置合わせ・最後に開いた図面は、このブラウザの中だけに保存されます。別の開き方（ファイルとURL）や別のパソコンに移すときは、元の画面で「書き出す」、移す先で「読み込む」を使います。読み込むと、同じ項目は上書きされます。</p>
     <div class="ctrl"><button type="button" id="bkOut">書き出す</button><label class="ghost">ファイルを選ぶ<input type="file" id="bkFile" accept=".json,application/json"></label><button type="button" id="bkIn" class="ghost">読み込む</button></div>
     <textarea id="bkText" rows="3" style="width:100%;margin-top:8px" placeholder="書き出したファイルを選ぶか、書き出した文字をここに貼り付けて「読み込む」"></textarea><p id="bkMsg" class="note"></p></div>
   <p class="note">入力した内容はこのブラウザの中だけに保存します。</p>
@@ -1653,7 +1653,10 @@ function ctClick(e) {
 }
 
 // ---------- イベント ----------
-$('file').addEventListener('change', async e => { const f = e.target.files[0]; if (f) load(new Uint8Array(await f.arrayBuffer()), f.name); });
+$('file').addEventListener('change', async e => { const f = e.target.files[0]; if (!f) return; const u = new Uint8Array(await f.arrayBuffer()); load(u, f.name); if (A) saveDrawing(u, f.name); });
+// 最後に開いた図面をブラウザに保存し、次に開いたとき・データを移したときに自動で読み込む
+function saveDrawing(u, name) { if (u.length > 3e6) return; let b = ''; for (let i = 0; i < u.length; i += 0x8000) b += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); store.set('drawing:last', { name, b64: btoa(b) }); }
+function loadSaved() { const d = store.get('drawing:last', null); if (!d || !d.b64) return false; try { const b = atob(d.b64), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); load(u, d.name); return !!A; } catch (e) { return false; } }
 const dz = $('drop');
 dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
 dz.addEventListener('dragleave', () => dz.classList.remove('over'));
@@ -1729,6 +1732,7 @@ function loadSample() { if (!SAMPLE_B64) return; const b = atob(SAMPLE_B64); con
 // ---------- スタートページ（設備施工見積もり作成アプリ） ----------
 let ISS_EDIT = null; // 編集中の発行者
 function renderStart() {
+  { const d = store.get('drawing:last', null); $('lastDw').textContent = A ? `開く図面：${A.info.title || fileName}${d ? '（前回の図面）' : ''}` : '「見積もり作成」を押して、JWWファイルを選んでください。'; }
   $('issList').innerHTML = ISSUERS.length ? ISSUERS.map(i => `<div class="isscard${i.id === ISSUER_DEFAULT ? ' def' : ''}"><div><b>${esc(i.name || '(名前なし)')}</b>${i.id === ISSUER_DEFAULT ? '<span class="tag">既定</span>' : ''}<br><small>${esc([i.contact, i.address, i.phone].filter(Boolean).join('　'))}</small></div>
     <div class="ctrl"><button type="button" class="ghost" data-iss-act="edit" data-id="${esc(i.id)}">編集</button>${i.id === ISSUER_DEFAULT ? '' : `<button type="button" class="ghost" data-iss-act="def" data-id="${esc(i.id)}">既定にする</button>`}<button type="button" class="ghost" data-iss-act="del" data-id="${esc(i.id)}">削除</button></div></div>`).join('') : '<p class="note">まだ登録がありません。下の欄に入力して「登録する」を押してください。</p>';
   const v = ISS_EDIT || {};
@@ -1769,7 +1773,7 @@ function route() {
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
-loadSample();
+if (!loadSaved()) loadSample();
 route();
 }
 </script><script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#shelf').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
