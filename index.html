@@ -430,7 +430,10 @@ const JWW = (() => {
     }
     // 外周ポリゴン: 指定レイヤの線を連結
     const perimLayer = opt.perimLayer ?? guessPerimLayer(ents, members);
-    const poly = chainPolygon(ents.filter(e => e.t === 'sen' && e.layer === perimLayer && dist(e.x1, e.y1, e.x2, e.y2) < 200));
+    let poly = chainPolygon(ents.filter(e => e.t === 'sen' && e.layer === perimLayer && dist(e.x1, e.y1, e.x2, e.y2) < 200)), polySrc = poly ? 'line' : '';
+    if (!poly) { // 外周線がつながらない図面: 隅柱・周囲柱の位置を囲む凸包を外周の代わりにする（周囲柱の倒し方・控え・面積に使う）
+      const pts = members.filter(m => /隅|周囲/.test(m.name) && !/アンカー/.test(m.name)).flatMap(m => m.pos.map(q => [q.x, q.y]));
+      const h = hull(pts); if (h.length >= 3) { poly = h; polySrc = 'hull'; } }
     const wireLayer = opt.wireLayer ?? guessWireLayer(layerLen, perimLayer);
     const wires = ents.filter(e => e.t === 'sen' && e.layer === wireLayer);
     let wireH = 0, wireV = 0, wireO = 0;
@@ -445,7 +448,7 @@ const JWW = (() => {
       client: (() => { const i = ents.find(e => e.t === 'moji' && /^施主名/.test(e.text)); if (!i) return ''; const v = ents.filter(e => e.t === 'moji' && Math.abs(e.y1 - i.y1) < 0.5 && e.x1 > i.x1 && e.x1 < i.x1 + 60).sort((a, b) => a.x1 - b.x1)[0]; return v ? v.text : ''; })(),
       notes: ents.filter(e => e.t === 'moji' && /[：:]/.test(e.text) && /面積|列数|延長|本/.test(e.text) && !/^(工事名|施主名|面積：$|縮尺)/.test(e.text)).map(e => e.text.replace(/\^u2/g, '²')),
     };
-    return { scale, scaleFromText, toM, legend, members, layerLen, perimLayer, wireLayer, poly,
+    return { scale, scaleFromText, toM, legend, members, layerLen, perimLayer, wireLayer, poly, polySrc,
       wire: { h: toM(wireH), v: toM(wireV), o: toM(wireO), total: toM(wireH + wireV + wireO), n: wires.length },
       area: area * (scale / 1000) ** 2, perim: toM(perim), info };
   }
@@ -489,6 +492,12 @@ const JWW = (() => {
     if (used.filter(Boolean).length < segs.length * 0.8 || pts.length < 3) return null;
     return pts; // 開いていれば最後→最初を閉じて扱う
   }
+  const hull = P => { // 単調チェーン法の凸包（反時計回り）
+    const p = P.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]); if (p.length < 3) return p;
+    const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); const lo = [], up = [];
+    for (const q of p) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+    for (const q of p.slice().reverse()) { while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+    return lo.slice(0, -1).concat(up.slice(0, -1)); };
   const polyArea = p => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - b[0] * a[1]; } return s / 2; };
   const polyLen = (p, closed) => { let s = 0; for (let i = 0; i < p.length - (closed ? 0 : 1); i++) { const a = p[i], b = p[(i + 1) % p.length]; s += Math.hypot(b[0] - a[0], b[1] - a[1]); } return s; };
   function segProj(p, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy; let t = ((p.x - a[0]) * dx + (p.y - a[1]) * dy) / L2; const tc = Math.max(0, Math.min(1, t));
@@ -576,7 +585,7 @@ function noteNum(re) { const t = (A.info.notes || []).find(s => re.test(s)); ret
 function renderQty() {
   const q = quantities();
   const na = noteArea();
-  $('meta').innerHTML = `<b>${esc(A.info.title || fileName)}</b><span>縮尺 1/${A.scale}</span><span>JWW Ver.${(doc.version / 100).toFixed(2)}</span><span>${doc.ents.length.toLocaleString()} 要素</span>`;
+  $('meta').innerHTML = `<b>${esc(A.info.title || fileName)}</b><span>縮尺 1/${A.scale}</span><span>JWW Ver.${(doc.version / 100).toFixed(2)}</span><span>${doc.ents.length.toLocaleString()} 要素</span>${A.polySrc === 'hull' ? '<span class="warnchip">外周線がつながらないため、隅柱・周囲柱を囲む線を外周として使っています</span>' : ''}`;
   const rows = A.members.map((m, i) => `<tr><td><i class="dot" style="background:${memberColor(i)}"></i>${esc(m.name)}</td><td>${esc(m.spec)}</td><td class="n">${m.count}${m.pos.some(q => q.added) ? `<em>うち追加${m.pos.filter(q => q.added).length}</em>` : ''}</td><td class="s">凡例記号（レイヤ${m.key.layer}・${m.key.kind === 'circle' ? '円 r=' + m.key.size : '線 ' + m.key.size}mm）</td></tr>`).join('');
   const L = A.toM;
   $('qty').innerHTML = rows +
