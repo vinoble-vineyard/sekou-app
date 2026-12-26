@@ -431,16 +431,24 @@ const JWW = (() => {
     // 外周ポリゴン: 指定レイヤの線を連結
     const perimLayer = opt.perimLayer ?? guessPerimLayer(ents, members);
     let poly = chainPolygon(ents.filter(e => e.t === 'sen' && e.layer === perimLayer && dist(e.x1, e.y1, e.x2, e.y2) < 200)), polySrc = poly ? 'line' : '';
-    if (!poly) { // 外周線がつながらない図面: 隅柱・周囲柱の位置を囲む凸包を外周の代わりにする（周囲柱の倒し方・控え・面積に使う）
+    let polys = poly ? [poly] : [], perimEdges = [];
+    if (!poly) { // 外周線が幹線と同じレイヤにある図面: 両端が隅柱・隅直柱にある線を外周の辺としてつなぐ（区画ごとに別の多角形）
+      const cor = members.filter(m => /隅/.test(m.name) && !/アンカー/.test(m.name)).flatMap(m => m.pos), tol = 1500 / scale; // 実寸0.75m
+      const atC = (x, y) => cor.some(q => dist(q.x, q.y, x, y) < tol);
+      const edges = []; for (const e of ents) if (e.t === 'sen' && dist(e.x1, e.y1, e.x2, e.y2) > 2 * tol && atC(e.x1, e.y1) && atC(e.x2, e.y2) &&
+        !edges.some(f => (dist(f.x1, f.y1, e.x1, e.y1) < tol && dist(f.x2, f.y2, e.x2, e.y2) < tol) || (dist(f.x1, f.y1, e.x2, e.y2) < tol && dist(f.x2, f.y2, e.x1, e.y1) < tol))) edges.push(e);
+      perimEdges = edges; polys = chainPolygons(edges, tol); if (polys.length) { poly = polys.slice().sort((a, b) => Math.abs(polyArea(b)) - Math.abs(polyArea(a)))[0]; polySrc = 'corner'; }
+    }
+    if (!poly) { // それでも無い: 隅柱・周囲柱の位置を囲む凸包を外周の代わりにする（周囲柱の倒し方・控え・面積に使う）
       const pts = members.filter(m => /隅|周囲/.test(m.name) && !/アンカー/.test(m.name)).flatMap(m => m.pos.map(q => [q.x, q.y]));
-      const h = hull(pts); if (h.length >= 3) { poly = h; polySrc = 'hull'; } }
+      const h = hull(pts); if (h.length >= 3) { poly = h; polys = [h]; polySrc = 'hull'; } }
     const wireLayer = opt.wireLayer ?? guessWireLayer(layerLen, perimLayer);
-    const wires = ents.filter(e => e.t === 'sen' && e.layer === wireLayer);
+    const wires = ents.filter(e => e.t === 'sen' && e.layer === wireLayer && !perimEdges.includes(e)); // 外周の辺は幹線に数えない
     let wireH = 0, wireV = 0, wireO = 0;
     for (const w of wires) { const dx = Math.abs(w.x2 - w.x1), dy = Math.abs(w.y2 - w.y1), L = Math.hypot(dx, dy);
       if (dy < 1e-6 * L + 1e-9) wireH += L; else if (dx < 1e-6 * L + 1e-9) wireV += L; else wireO += L; }
-    const area = poly ? Math.abs(polyArea(poly)) : 0;
-    const perim = poly ? polyLen(poly, true) : 0;
+    const area = polys.reduce((t, p) => t + Math.abs(polyArea(p)), 0);
+    const perim = polys.reduce((t, p) => t + polyLen(p, true), 0);
     const texts = ents.filter(e => e.t === 'moji').map(e => e.text);
     const pick = re => { const t = texts.find(s => re.test(s)); return t ? t.replace(re, '').trim() : ''; };
     const info = {
@@ -448,7 +456,7 @@ const JWW = (() => {
       client: (() => { const i = ents.find(e => e.t === 'moji' && /^施主名/.test(e.text)); if (!i) return ''; const v = ents.filter(e => e.t === 'moji' && Math.abs(e.y1 - i.y1) < 0.5 && e.x1 > i.x1 && e.x1 < i.x1 + 60).sort((a, b) => a.x1 - b.x1)[0]; return v ? v.text : ''; })(),
       notes: ents.filter(e => e.t === 'moji' && /[：:]/.test(e.text) && /面積|列数|延長|本/.test(e.text) && !/^(工事名|施主名|面積：$|縮尺)/.test(e.text)).map(e => e.text.replace(/\^u2/g, '²')),
     };
-    return { scale, scaleFromText, toM, legend, members, layerLen, perimLayer, wireLayer, poly, polySrc,
+    return { scale, scaleFromText, toM, legend, members, layerLen, perimLayer, wireLayer, poly, polys, polySrc,
       wire: { h: toM(wireH), v: toM(wireV), o: toM(wireO), total: toM(wireH + wireV + wireO), n: wires.length },
       area: area * (scale / 1000) ** 2, perim: toM(perim), info };
   }
@@ -470,6 +478,15 @@ const JWW = (() => {
     let best = null, bl = 0;
     for (const [k, v] of Object.entries(layerLen)) if (+k !== perimLayer && v.long > bl && v.long >= 5) { bl = v.long; best = +k; }
     return best;
+  }
+  function chainPolygons(lines, tol) { // 閉じた多角形をすべて取り出す
+    const segs = lines.map(l => [[l.x1, l.y1], [l.x2, l.y2]]), used = segs.map(() => false), eq = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < tol, out = [];
+    for (let s0 = 0; s0 < segs.length; s0++) { if (used[s0]) continue; used[s0] = true; const pts = [segs[s0][0]]; let cur = segs[s0][1], closed = false;
+      for (let k = 0; k < segs.length; k++) { if (eq(cur, pts[0])) { closed = true; break; } pts.push(cur); let f = -1;
+        for (let i = 0; i < segs.length; i++) if (!used[i] && (eq(segs[i][0], cur) || eq(segs[i][1], cur))) { f = i; break; }
+        if (f < 0) break; used[f] = true; cur = eq(segs[f][0], cur) ? segs[f][1] : segs[f][0]; }
+      if (closed && pts.length >= 3) out.push(pts); }
+    return out;
   }
   function chainPolygon(lines) {
     if (!lines.length) return null;
@@ -585,7 +602,7 @@ function noteNum(re) { const t = (A.info.notes || []).find(s => re.test(s)); ret
 function renderQty() {
   const q = quantities();
   const na = noteArea();
-  $('meta').innerHTML = `<b>${esc(A.info.title || fileName)}</b><span>縮尺 1/${A.scale}</span><span>JWW Ver.${(doc.version / 100).toFixed(2)}</span><span>${doc.ents.length.toLocaleString()} 要素</span>${A.polySrc === 'hull' ? '<span class="warnchip">外周線がつながらないため、隅柱・周囲柱を囲む線を外周として使っています</span>' : ''}`;
+  $('meta').innerHTML = `<b>${esc(A.info.title || fileName)}</b><span>縮尺 1/${A.scale}</span><span>JWW Ver.${(doc.version / 100).toFixed(2)}</span><span>${doc.ents.length.toLocaleString()} 要素</span>${A.polySrc === 'hull' ? '<span class="warnchip">外周線がつながらないため、隅柱・周囲柱を囲む線を外周として使っています</span>' : A.polySrc === 'corner' ? `<span class="warnchip">外周は、隅柱どうしを結ぶ線から読み取りました（${polysOf().length}区画）</span>` : ''}`;
   const rows = A.members.map((m, i) => `<tr><td><i class="dot" style="background:${memberColor(i)}"></i>${esc(m.name)}</td><td>${esc(m.spec)}</td><td class="n">${m.count}${m.pos.some(q => q.added) ? `<em>うち追加${m.pos.filter(q => q.added).length}</em>` : ''}</td><td class="s">凡例記号（レイヤ${m.key.layer}・${m.key.kind === 'circle' ? '円 r=' + m.key.size : '線 ' + m.key.size}mm）</td></tr>`).join('');
   const L = A.toM;
   $('qty').innerHTML = rows +
@@ -616,7 +633,8 @@ function renderQty() {
 }
 
 // ---------- 立面図・断面図 ----------
-function sides() { const p = A.poly || []; return p.map((a, i) => { const b = p[(i + 1) % p.length]; return { a, b, L: A.toM(Math.hypot(b[0] - a[0], b[1] - a[1])), i }; }); }
+function polysOf() { return A.polys && A.polys.length ? A.polys : A.poly ? [A.poly] : []; }
+function sides() { return polysOf().flatMap(p => p.map((a, i) => { const b = p[(i + 1) % p.length]; return { a, b, L: A.toM(Math.hypot(b[0] - a[0], b[1] - a[1])), i }; })); }
 function cuts() {
   const ws = doc.ents.filter(e => e.t === 'sen' && e.layer === A.wireLayer);
   return ws.map(w => ({ a: [w.x1, w.y1], b: [w.x2, w.y2], L: A.toM(Math.hypot(w.x2 - w.x1, w.y2 - w.y1)), vert: Math.abs(w.x2 - w.x1) < 1e-6 }))
@@ -667,8 +685,11 @@ function refPoint() {
 }
 function geom() {
   const toM = A.toM, H = params.shelf;
-  const poly = (A.poly || []).map(p => [toM(p[0]), toM(p[1])]); const n = poly.length;
-  const sgn = JWW.polyArea(poly) > 0 ? 1 : -1;
+  const PL = polysOf().map(P => P.map(p => [toM(p[0]), toM(p[1])])), main = (A.poly || []).map(p => [toM(p[0]), toM(p[1])]);
+  let poly = main, n = poly.length, sgn = JWW.polyArea(poly) > 0 ? 1 : -1;
+  const usePoly = (x, y) => { if (PL.length < 2) return; let best = PL[0], bd = Infinity; // 区画が複数あるときは、柱に一番近い外周を使う
+    for (const P of PL) { const d = Math.min(...P.map((a, i) => JWW.segProj({ x, y }, a, P[(i + 1) % P.length]).d)); if (d < bd) { bd = d; best = P; } }
+    poly = best; n = poly.length; sgn = JWW.polyArea(poly) > 0 ? 1 : -1; };
   const outN = i => { i = (i + n) % n; const a = poly[i], b = poly[(i + 1) % n]; const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1; return [sgn * dy / L, -sgn * dx / L]; };
   // 幹線の端点と、その線の向き（周囲柱は受けている幹線の延長方向へ倒す）
   const wEnds = doc.ents.filter(e => e.t === 'sen' && e.layer === A.wireLayer).flatMap(w => { const a = [toM(w.x1), toM(w.y1)], b = [toM(w.x2), toM(w.y2)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
@@ -680,6 +701,7 @@ function geom() {
     for (const q of m.pos) {
       const x = toM(q.x), y = toM(q.y), g0 = glAt(x, y);
       if (isA) { anchors.push({ m, mi, x, y, g: g0 }); continue; }
+      usePoly(x, y);
       if (sh.perim && n >= 3) {
         let out, kV = -1, convex = true;
         const isCorner = /隅/.test(m.name), isChoku = /直柱/.test(m.name);
@@ -716,7 +738,7 @@ function geom() {
       }
     }
   });
-  return { H, poly, posts, anchors };
+  return { H, poly: main, polys: PL, posts, anchors };
 }
 function groundProfile(a, b, u0, u1, step) { // a,b: m。u方向に沿ったGL
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], out = [];
@@ -841,7 +863,7 @@ function applyEstimateRows(rows) {
 }
 // ---- 国土地理院の標高タイル ----
 async function loadDEM(lat, lon) {
-  const poly = (A.poly || []).map(p => [A.toM(p[0]), A.toM(p[1])]);
+  const poly = polysOf().flat().map(p => [A.toM(p[0]), A.toM(p[1])]);
   const pts = poly.map(p => planToGeo(p[0], p[1])).filter(Boolean);
   const lats = pts.map(p => p[0]), lons = pts.map(p => p[1]);
   const m = 30 / 111320; const bb = [Math.min(...lats) - m, Math.max(...lats) + m, Math.min(...lons) - m, Math.max(...lons) + m];
@@ -1225,17 +1247,17 @@ const V3 = { yaw: -0.6, pitch: 0.55, zoom: 1, panX: 0, panY: 0, under: true };
 let M3 = null;
 function build3d() {
   const G = geom(), H = G.H;
-  const cx = G.poly.reduce((t, p) => t + p[0], 0) / (G.poly.length || 1), cy = G.poly.reduce((t, p) => t + p[1], 0) / (G.poly.length || 1);
+  const AP = G.polys.flat(), cx = AP.reduce((t, p) => t + p[0], 0) / (AP.length || 1), cy = AP.reduce((t, p) => t + p[1], 0) / (AP.length || 1);
   const C = p => [p[0] - cx, p[1] - cy, p[2]];
-  const ground = G.poly.map(p => [p[0] - cx, p[1] - cy, glAt(p[0], p[1])]);
+  const grounds = G.polys.map(P => P.map(p => [p[0] - cx, p[1] - cy, glAt(p[0], p[1])])), ground = grounds.flat();
   const subdiv = (x1, y1, x2, y2, dz) => { const L = Math.hypot(x2 - x1, y2 - y1), n = Math.max(1, Math.ceil(L / 2)), out = []; let prev = null;
     for (let k = 0; k <= n; k++) { const x = x1 + (x2 - x1) * k / n, y = y1 + (y2 - y1) * k / n, pt = C([x, y, glAt(x, y) + dz]); if (prev) out.push([prev, pt]); prev = pt; } return out; };
   const wires = doc.ents.filter(e => e.t === 'sen' && e.layer === A.wireLayer).flatMap(w => subdiv(A.toM(w.x1), A.toM(w.y1), A.toM(w.x2), A.toM(w.y2), H));
-  const perim = G.poly.flatMap((p, i) => { const q = G.poly[(i + 1) % G.poly.length]; return subdiv(p[0], p[1], q[0], q[1], H); });
+  const perim = G.polys.flatMap(P => P.flatMap((p, i) => { const q = P[(i + 1) % P.length]; return subdiv(p[0], p[1], q[0], q[1], H); }));
   const posts = G.posts.map(p => ({ base: C(p.base), top: C(p.top), bot: C(p.bot), guys: (p.guys || []).map(C), c: memberColor(p.mi), r: (p.m.dia || 40) / 1000 }));
   const anchors = G.anchors.map(p => ({ p: C([p.x, p.y, p.g]), c: memberColor(p.mi) }));
   let R = 0; for (const p of ground) R = Math.max(R, Math.hypot(p[0], p[1]));
-  M3 = { H, ground, wires, perim, posts, anchors, R: R || 30 };
+  M3 = { H, ground, grounds, wires, perim, posts, anchors, R: R || 30 };
 }
 function draw3d() {
   const cv = $('cv3d'); if (!cv || !M3) return;
@@ -1254,8 +1276,8 @@ function draw3d() {
   const line = (a, b, c, lw, dash) => { const p = pr(a), q = pr(b); g.strokeStyle = c; g.lineWidth = lw; g.setLineDash(dash || []); g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke(); };
   // 地面
   g.setLineDash([]);
-  g.beginPath(); M3.ground.forEach((p, i) => { const s = pr(p); i ? g.lineTo(s[0], s[1]) : g.moveTo(s[0], s[1]); }); g.closePath();
-  g.fillStyle = col('--leaf'); g.fill(); g.strokeStyle = col('--faint'); g.lineWidth = 1; g.stroke();
+  for (const gr of M3.grounds) { g.beginPath(); gr.forEach((p, i) => { const s = pr(p); i ? g.lineTo(s[0], s[1]) : g.moveTo(s[0], s[1]); }); g.closePath();
+    g.fillStyle = col('--leaf'); g.fill(); g.strokeStyle = col('--faint'); g.lineWidth = 1; g.stroke(); }
   // 地中部分
   if (V3.under) for (const p of M3.posts) line(p.base, p.bot, p.c, 1.2, [3, 3]);
   // 柱・アンカー・幹線を奥から描く
@@ -1464,7 +1486,7 @@ function handlePlan() { const poly = (A.poly || []).map(p => [A.toM(p[0]), A.toM
   let best = poly[0], bd = -1; for (const p of poly) { const d = Math.hypot(p[0] - GEO.ref[0], p[1] - GEO.ref[1]); if (d > bd) { bd = d; best = p; } } return best; }
 function redrawMapShapes() {
   if (!mapPoly) return;
-  mapPoly.setLatLngs((A.poly || []).map(p => planToGeo(A.toM(p[0]), A.toM(p[1]))));
+  mapPoly.setLatLngs(polysOf().map(P => [P.map(p => planToGeo(A.toM(p[0]), A.toM(p[1])))]));
   mapWires.setLatLngs(doc.ents.filter(e => e.t === 'sen' && e.layer === A.wireLayer).map(w => [planToGeo(A.toM(w.x1), A.toM(w.y1)), planToGeo(A.toM(w.x2), A.toM(w.y2))]));
   if (mapMarker) mapMarker.setLatLng([params.geo.lat, params.geo.lon]);
   if (mapHandle && !mapHandle._p) { const h = handlePlan(); if (h) mapHandle.setLatLng(planToGeo(h[0], h[1])); }
@@ -1512,7 +1534,7 @@ async function renderMap() {
     photo.addTo(MAP); L.control.layers({ '航空写真': photo, '地図': std }).addTo(MAP);
   }
   GEO.ref = refPoint();
-  const poly = (A.poly || []).map(p => planToGeo(A.toM(p[0]), A.toM(p[1])));
+  const poly = polysOf().map(P => [P.map(p => planToGeo(A.toM(p[0]), A.toM(p[1])))]);
   const wires = doc.ents.filter(e => e.t === 'sen' && e.layer === A.wireLayer).map(w => [planToGeo(A.toM(w.x1), A.toM(w.y1)), planToGeo(A.toM(w.x2), A.toM(w.y2))]);
   if (mapPoly) { mapPoly.setLatLngs(poly); mapWires.setLatLngs(wires); }
   else { mapWires = L.polyline(wires, { color: '#b6f26b', weight: 1, opacity: .8, interactive: false }).addTo(MAP); mapPoly = L.polygon(poly, { color: '#ff5a4e', weight: 3, fillOpacity: .08, interactive: false }).addTo(MAP); }
