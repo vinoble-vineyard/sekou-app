@@ -95,6 +95,8 @@ body.start>header,body.start>main,body.start>footer.appfoot{display:none}body:no
 .prj a b{color:var(--ink)}.prj>div>a{text-decoration:none}
 .prjtitle{font-size:15px;font-weight:700;opacity:.9;margin-bottom:4px}.btnlink{display:inline-flex;align-items:center;padding:8px 14px;border-radius:10px;background:var(--accent);color:#fff;text-decoration:none;font-weight:700}.danger{color:#c0392b!important;border-color:#c0392b!important}
 dialog.dlg{border:0;border-radius:16px;padding:20px 22px;width:min(880px,94vw);max-height:90vh;overflow:auto;background:var(--card,#fff);color:var(--ink);box-shadow:0 10px 40px #0006}dialog.dlg::backdrop{background:#0008}.dlghead{display:flex;justify-content:space-between;align-items:center;gap:12px}.dlghead h3{margin:0}
+.sheetbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;grid-column:1/-1}.sheettab{background:transparent;border:1px solid currentColor;color:inherit;opacity:.75}.sheettab.on{background:var(--accent);border-color:var(--accent);color:#fff;opacity:1}button.small{padding:4px 10px;font-size:13px}
+.postpal{margin-top:10px;padding:10px 12px;border:1px dashed var(--line);border-radius:12px}.postpal .note{display:block;margin:4px 0 8px}.palrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.palchip{display:inline-flex;align-items:center;gap:6px;background:var(--card);color:var(--ink);border:1px solid var(--line);cursor:grab}.palchip.on{outline:3px solid var(--accent)}.palchip i{width:12px;height:12px;border-radius:50%;display:inline-block}#plan.placing{cursor:crosshair}#plan .manpost{cursor:pointer}
 .pin3 span{display:block;width:26px;height:26px;border-radius:50%;background:var(--accent);border:3px solid #fff;box-shadow:0 1px 6px #0008;cursor:grab}
 td.chg{color:var(--accent);font-weight:700}
 footer{padding:20px 0 40px;color:var(--ink3);font-size:13px}
@@ -178,6 +180,7 @@ table.koji tr.tot td{font-weight:700;font-size:16px}
     <div class="btns"><label class="fbtn">ファイルを選ぶ<input id="file" type="file"></label><button id="sampleBtn" class="ghost" type="button" hidden>サンプル図面に戻す</button></div>
     <p id="err" role="alert"></p></div>
   <div id="nodocMsg"><b>この見積もりに図面を入れてください。</b>「ファイルを選ぶ」を押すか、JWWファイルをドロップすると、平面図・立面図・3D・資材の数量・見積りが出ます。図面はこの見積もりに保存され、次に開いたときも出ます。</div>
+  <div id="sheetBar" class="sheetbar"></div>
 </div></header>
 <main class="wrap">
   <div id="meta"></div>
@@ -185,7 +188,7 @@ table.koji tr.tot td{font-weight:700;font-size:16px}
     <h2>読み取った平面図</h2>
     <p class="lead">凡例と同じ記号を図面全体から探して、部材ごとに色分けしています。オレンジの線は下の立面図・断面図の位置です。</p>
     <div class="grid2">
-      <div><div id="plan"></div><div id="legend"></div></div>
+      <div><div id="plan"></div><div id="legend"></div><div id="postPal" class="postpal"></div></div>
       <div>
         <h3>図面の記載値との照合</h3>
         <ul id="checks"></ul>
@@ -427,6 +430,12 @@ const JWW = (() => {
       count = pos.length;
       members.push(Object.assign({}, it, { count, pos }));
     }
+    // 画面上で手で置いた柱（図面に記号がないとき）。凡例にない部材は標準の仕様で作る
+    for (const x of opt.extra || []) {
+      let m = members.find(q => q.name === x.name);
+      if (!m) { const d = MANUAL_DEFAULTS[x.name] || { spec: '', length: null }; m = { name: x.name, spec: d.spec, dia: d.dia, thick: d.thick, length: d.length, text: x.name + ' ' + d.spec, key: { kind: 'manual' }, manual: true, count: 0, pos: [] }; members.push(m); }
+      m.pos.push({ x: x.x, y: x.y, manual: true, mid: x.id }); m.count = m.pos.length;
+    }
     // 線材: レイヤ毎の長さ合計 (凡例・寸法以外)
     const layerLen = {};
     for (const e of ents) if (e.t === 'sen') {
@@ -467,6 +476,10 @@ const JWW = (() => {
       wire: { h: toM(wireH), v: toM(wireV), o: toM(wireO), total: toM(wireH + wireV + wireO), n: wires.length },
       area: area * (scale / 1000) ** 2, perim: toM(perim), info };
   }
+  // 凡例にない柱を手で置いたときの仕様（見本の図面の凡例と同じ標準品。違うときは画面で長さを書き換える）
+  const MANUAL_DEFAULTS = { 隅柱: { spec: '89.1*2.8*2750', dia: 89.1, thick: 2.8, length: 2750 }, 隅直柱: { spec: '60.5*2.8*2750', dia: 60.5, thick: 2.8, length: 2750 },
+    周囲柱: { spec: '42.7*2.3*2500', dia: 42.7, thick: 2.3, length: 2500 }, 中柱: { spec: '34.0*2.3*2750', dia: 34, thick: 2.3, length: 2750 },
+    端柱: { spec: '34.0*2.3*2750', dia: 34, thick: 2.3, length: 2750 }, 引下アンカー: { spec: 'SA-1', length: null } };
   function guessPerimLayer(ents, members) {
     // 柱記号の多くが近くにある、閉じた多角形をつくるレイヤ
     const cand = {};
@@ -527,7 +540,7 @@ const JWW = (() => {
   function segProj(p, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy; let t = ((p.x - a[0]) * dx + (p.y - a[1]) * dy) / L2; const tc = Math.max(0, Math.min(1, t));
     return { t, d: Math.hypot(p.x - (a[0] + tc * dx), p.y - (a[1] + tc * dy)), L: Math.sqrt(L2) }; }
   const distToPoly = (p, poly) => Math.min(...poly.map((a, i) => segProj(p, a, poly[(i + 1) % poly.length]).d));
-  return { parse, analyze, segProj, polyArea };
+  return { parse, analyze, segProj, polyArea, MANUAL_DEFAULTS };
 })();
 
 </script><script>// 公共工事設計労務単価（以前のアプリの data/public-rates.json から、使う3職種だけ）
@@ -540,7 +553,7 @@ const f1 = v => (Math.round(v * 10) / 10).toLocaleString('ja-JP');
 const COLORS = ['#b3261e', '#d97706', '#7c3aed', '#2563eb', '#0d9488', '#db2777', '#65a30d', '#475569'];
 // ---- 保存（見積もりごとに分ける） ----
 // 図面・現場・見積り・契約・設定は、開いている見積もり（案件）ごとに 'jwtana:p:<id>:<key>' に保存する。発行者・単価などは共通。
-const PER_PROJECT = /^(site:|corners:|sides:|est:|contract:|drawing:last$|params$|meisai$)/;
+const PER_PROJECT = /^(site:|corners:|sides:|est:|contract:|drawing:|manual:|params$|meisai$|est$|contract$)/;
 const raw = { get(k) { try { return localStorage.getItem('jwtana:' + k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem('jwtana:' + k, v); return true; } catch (e) { return false; } },
   del(k) { try { localStorage.removeItem('jwtana:' + k); } catch (e) {} }, keys() { const o = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('jwtana:')) o.push(k.slice(7)); } } catch (e) {} return o; } };
 let CUR = (location.hash.match(/^#p-([a-z0-9]+)$/) || [])[1] || null; // 開いている見積もりのid
@@ -581,9 +594,19 @@ if ((store.get('params', {}).v || 1) < 2) { params.shelf = 1.8; params.embed = 0
 if ((store.get('params', {}).v || 1) < 3) params.protrude = 0.8;
 let doc = null, A = null, fileName = '';
 
+// ---- 図面の枚数（1件の見積もりに2枚まで。同じ契約で畑を2枚施工する場合） ----
+let SHEET = 0; const SHEETS = []; // SHEETS[i] = { doc, A, fileName, BASE_MEMBERS }
+const sheetTag = () => (A.info.title || fileName) + (SHEET ? '#' + (SHEET + 1) : ''); // 地図・角の追加などの保存名（2枚目は別に）
+const manualKey = () => CUR ? 'manual:' + SHEET : 'manual:' + fileName;
+function analyzeDoc() { A = JWW.analyze(doc, { extra: store.get(manualKey(), []) }); applyCornerAdds(); }
+function keepSheet() { if (A) SHEETS[SHEET] = { doc, A, fileName, BASE_MEMBERS }; }
+function withSheet(i, fn) { if (i === SHEET || !SHEETS[i]) return fn(); keepSheet(); const was = SHEET, o = SHEETS[i]; SHEET = i; doc = o.doc; A = o.A; fileName = o.fileName; BASE_MEMBERS = o.BASE_MEMBERS;
+  try { return fn(); } finally { const b = SHEETS[was]; SHEET = was; doc = b.doc; A = b.A; fileName = b.fileName; BASE_MEMBERS = b.BASE_MEMBERS; } }
+function switchSheet(i) { if (!SHEETS[i] || i === SHEET) return; keepSheet(); const o = SHEETS[i]; SHEET = i; doc = o.doc; A = o.A; fileName = o.fileName; BASE_MEMBERS = o.BASE_MEMBERS;
+  DEM = null; loadSiteLater = true; { const C = cuts(); viewMode = C.length ? 'cut' : 'side'; viewIdx = C.length ? C.reduce((bi, c, i) => c.L > C[bi].L ? i : bi, 0) : 0; } renderSheets(); renderAll(); }
 function load(u8, name) {
   try {
-    doc = JWW.parse(u8); A = JWW.analyze(doc); fileName = name; applyCornerAdds(); EST = null; CT = null;
+    doc = JWW.parse(u8); fileName = name; analyzeDoc(); if (!CUR) { EST = null; CT = null; } keepSheet();
     loadSiteLater = true; { const C = cuts(); viewMode = C.length ? 'cut' : 'side'; viewIdx = C.length ? C.reduce((bi, c, i) => c.L > C[bi].L ? i : bi, 0) : 0; }
     $('err').textContent = '';
     document.body.classList.remove('nodoc');
@@ -619,13 +642,43 @@ function renderPlan() {
   // 倒して建てる柱: 柱頭→足元を線で表示
   { const k = 1000 / A.scale; for (const p of geom().posts) if (p.perim) o.push(`<line x1="${p.top[0] * k}" y1="${-p.top[1] * k}" x2="${p.base[0] * k}" y2="${-p.base[1] * k}" stroke="${memberColor(p.mi)}" stroke-width="${sw * 3}" stroke-linecap="round"/><circle cx="${p.base[0] * k}" cy="${-p.base[1] * k}" r="0.45" fill="none" stroke="${memberColor(p.mi)}" stroke-width="${sw * 1.5}"/>`); }
   A.members.forEach((m, i) => { const c = memberColor(i);
-    for (const p of m.pos) o.push(`<circle cx="${p.x}" cy="${-p.y}" r="${/アンカー/.test(m.name) ? 0.55 : 0.85}" fill="${c}" opacity=".85"/>`); });
+    for (const p of m.pos) o.push(p.manual ? `<circle class="manpost" data-mid="${esc(p.mid)}" cx="${p.x}" cy="${-p.y}" r="${/アンカー/.test(m.name) ? 0.8 : 1.15}" fill="${c}" stroke="var(--ink)" stroke-width="${sw * 1.6}"><title>${esc(m.name)}（手で置いた柱・押すと消す）</title></circle>`
+      : `<circle cx="${p.x}" cy="${-p.y}" r="${/アンカー/.test(m.name) ? 0.55 : 0.85}" fill="${c}" opacity=".85"/>`); });
   o.push('</svg>');
   $('plan').innerHTML = o.join('');
+  renderPalette();
   $('legend').innerHTML = A.members.map((m, i) => `<span><i style="background:${memberColor(i)}"></i>${esc(m.name)} ${m.count}</span>`).join('') +
     `<span><i class="ln" style="background:var(--perim)"></i>外周</span><span><i class="ln" style="background:var(--wire)"></i>幹線</span><span><i class="ln" style="background:var(--accent)"></i>立面・断面の位置</span><span>短い線＝倒して建てる柱（●柱頭→○足元）</span>`;
 }
 
+// ---------- 柱の記号を手で置く（図面に記号がないとき） ----------
+const PAL = ['隅柱', '隅直柱', '周囲柱', '中柱', '端柱', '引下アンカー'];
+let PAL_SEL = null; // クリックで置くときに選んでいる柱
+function renderPalette() {
+  const n = store.get(manualKey(), []).length, col = name => { const i = A.members.findIndex(m => m.name === name); return i >= 0 ? memberColor(i) : memberColor(A.members.length); };
+  $('postPal').innerHTML = `<b>柱を置く</b><span class="note">記号を平面図へドラッグするか、記号を押してから平面図を押すと置けます。外周の角や線の近くでは、角・線の上に合わせます。置いた柱（黒い縁）は押すと消せます。</span>
+    <div class="palrow">${PAL.map(k => `<button type="button" class="palchip${PAL_SEL === k ? ' on' : ''}" draggable="true" data-pal="${k}"><i style="background:${col(k)}"></i>${k}</button>`).join('')}
+    ${n ? `<button type="button" class="ghost small" id="palUndo">最後に置いた柱を消す</button><span class="note">手で置いた柱 ${n}本</span>` : ''}</div>`;
+}
+function planPoint(ev) { const svg = $('plan').querySelector('svg'); if (!svg) return null; const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; const q = pt.matrixTransform(svg.getScreenCTM().inverse()); return { x: q.x, y: -q.y }; }
+function snapPost(name, p) { // 外周の角（1m以内）か外周線（0.7m以内）に合わせる
+  const tolV = 1000 / A.scale, tolE = 700 / A.scale; let best = null, bd = tolV;
+  for (const P of polysOf()) for (const v of P) { const d = Math.hypot(v[0] - p.x, v[1] - p.y); if (d < bd) { bd = d; best = { x: v[0], y: v[1] }; } }
+  if (best && /隅/.test(name)) return best; if (best && bd < tolV * 0.6) return best;
+  if (/周囲|端/.test(name)) { let be = null, de = tolE; for (const P of polysOf()) P.forEach((a, i) => { const b = P[(i + 1) % P.length], pr = JWW.segProj(p, a, b); if (pr.d < de && pr.t >= 0 && pr.t <= 1) { de = pr.d; be = { x: a[0] + (b[0] - a[0]) * pr.t, y: a[1] + (b[1] - a[1]) * pr.t }; } }); if (be) return be; }
+  return best || p;
+}
+function placePost(name, p) { if (!p) return; const q = snapPost(name, p), L = store.get(manualKey(), []); L.push({ id: uid(), name, x: q.x, y: q.y }); store.set(manualKey(), L); reanalyze(); }
+function reanalyze() { analyzeDoc(); keepSheet(); renderAll(); renderSheets(); }
+$('postPal').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'palUndo') { const L = store.get(manualKey(), []); L.pop(); store.set(manualKey(), L); reanalyze(); return; }
+  if (b.dataset.pal) { PAL_SEL = PAL_SEL === b.dataset.pal ? null : b.dataset.pal; $('plan').classList.toggle('placing', !!PAL_SEL); renderPalette(); } });
+$('postPal').addEventListener('dragstart', e => { const b = e.target.closest('[data-pal]'); if (b) { e.dataTransfer.setData('text/plain', 'post:' + b.dataset.pal); e.dataTransfer.effectAllowed = 'copy'; } });
+$('plan').addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('text/plain')) { e.preventDefault(); e.stopPropagation(); } });
+$('plan').addEventListener('drop', e => { const t = e.dataTransfer.getData('text/plain'); if (!t.startsWith('post:')) return; e.preventDefault(); e.stopPropagation(); placePost(t.slice(5), planPoint(e)); });
+$('plan').addEventListener('click', e => {
+  const c = e.target.closest('.manpost'); if (c && !PAL_SEL) { store.set(manualKey(), store.get(manualKey(), []).filter(x => x.id !== c.dataset.mid)); reanalyze(); return; }
+  if (PAL_SEL) placePost(PAL_SEL, planPoint(e)); });
 // ---------- 数量 ----------
 function quantities() {
   const area = params.areaSrc === 'note' && noteArea() ? noteArea() : A.area;
@@ -1042,8 +1095,12 @@ const Estimate = (() => { const root = {};
 })();
 function materialInfo() { // 資材の数量（金額は持たない）
   if (MEISAI) return { rows: MEISAI.items.map(it => { const d = drawingQty(it); const use = (params.meisaiUse || {})[it.name + '|' + it.spec] || (d ? 'draw' : 'meisai'); return { name: it.name, spec: it.spec, qty: use === 'draw' && d ? d.q : it.qty, unit: it.unit }; }) };
-  return { rows: estimateRows().map(r => ({ name: r.name, spec: r.spec, qty: r.qty, unit: r.unitLabel })) };
+  const rows = [];
+  SHEETS.forEach((o, i) => { if (!o && i !== SHEET) return; withSheet(i, () => estimateRows()).forEach(r => { const f = rows.find(x => x.name === r.name && x.spec === r.spec && x.unit === r.unitLabel); if (f) f.qty += r.qty; else rows.push({ name: r.name, spec: r.spec, qty: r.qty, unit: r.unitLabel }); }); });
+  if (!rows.length) estimateRows().forEach(r => rows.push({ name: r.name, spec: r.spec, qty: r.qty, unit: r.unitLabel }));
+  return { rows };
 }
+function totalArea() { let a = 0; SHEETS.forEach((o, i) => { if (o) a += withSheet(i, () => quantities().area); }); return a || quantities().area; }
 const ROLES = ['技術工', '普通工', '軽作業工'];
 const ROLE_PUBLIC = { 技術工: '特殊作業員', 普通工: '普通作業員', 軽作業工: '軽作業員' };
 const PREFS = PUBLIC_RATES ? Object.keys(PUBLIC_RATES.prefectures) : [];
@@ -1081,9 +1138,9 @@ function defaultEst() {
     transportDetails: [], transportDocumentDetail: 'show', additionalExpenses: [], customSectionName: '任意明細', customDocumentDetail: 'show', customItems: [],
     sections: [newSection('A棚施工')] };
 }
-const estKey = () => 'est:' + (A.info.title || fileName);
+const estKey = () => CUR ? 'est' : 'est:' + (A.info.title || fileName); // 見積もり（案件）ごとに1つ。図面が2枚でも見積りは1つ
 let EST = null;
-function loadEst() { EST = store.get(estKey(), null); if (!EST || EST.version !== 2) EST = defaultEst(); delete EST.includeMaterials; delete EST.materialsOverhead; }
+function loadEst() { EST = store.get(estKey(), null) ?? (CUR ? withSheet(0, () => store.get('est:' + (A.info.title || fileName), null)) : null); if (!EST || EST.version !== 2) EST = defaultEst(); delete EST.includeMaterials; delete EST.materialsOverhead; }
 function saveEst() { store.set(estKey(), EST); }
 // ---- 発行者マスター（スタートページで登録。複数登録して見積り・契約書ごとに選ぶ） ----
 const ISS_FIELDS = [['name', '会社名・屋号'], ['contact', '代表者・担当者'], ['postal', '郵便番号'], ['address', '住所'], ['phone', '電話・FAX'], ['mobile', '携帯'], ['email', 'メール'], ['registration', '登録番号'], ['bankName', '振込先 銀行名'], ['bankBranch', '支店名'], ['bankType', '口座の種類'], ['bankNo', '口座番号'], ['bankHolder', '口座名義']];
@@ -1223,7 +1280,7 @@ function kojiClick(e) {
   const act = b.dataset.act; if (!act) return; const i = +b.dataset.i, j = +b.dataset.j;
   if (act === 'addItem') E.sections[i].items.push({ id: uid(), group: E.sections[i].items.at(-1)?.group || '', name: '', specification: '', quantity: null, unit: '', worker: '普通工', rateType: '普通工', people: null, days: null, note: '' });
   if (act === 'delItem') E.sections[i].items.splice(j, 1);
-  if (act === 'resetItems') E.sections[i].items = defaultItems();
+  if (act === 'resetItems') E.sections[i].items = withSheet(E.sections[i].sheet || 0, defaultItems);
   if (act === 'addSec') { const s = newSection(`区画 ${E.sections.length + 1}`); s.area = 0; s.surveyArea = 0; s.deliveryArea = 0; s.items.forEach(it => it.quantity = null); s.rates = Object.assign({}, E.sections[0].rates); s.rateSource = E.sections[0].rateSource; s.tripRate = nz(TRIPRATES[E.prefecture]); E.sections.push(s); }
   if (act === 'delSec') E.sections.splice(i, 1);
   if (act === 'addCustom') E.customItems.push({ id: uid(), name: '', specification: '', quantity: null, unit: '', priceUnitQuantity: 1, unitPrice: null, amountSource: 'unit', breakdown: [], note: '' });
@@ -1458,7 +1515,7 @@ function bareCorners() { const P = A.poly || [], tol = 3000 / A.scale; // 実寸
   return P.map((v, i) => ({ i, v })).filter(({ v }) => !BASE_MEMBERS.some(m => isPerimPost(m) && /隅/.test(m.name) && m.pos.some(q => Math.hypot(q.x - v[0], q.y - v[1]) < tol))); }
 function applyCornerAdds() {
   BASE_MEMBERS = A.members.map(m => Object.assign({}, m, { pos: m.pos.slice() }));
-  const key = 'corners:' + (A.info.title || fileName), sel = store.get(key, null) ?? CORNER_SEED[A.info.title] ?? [];
+  const key = 'corners:' + sheetTag(), sel = store.get(key, null) ?? CORNER_SEED[A.info.title] ?? [];
   A.cornerAdds = sel;
   const target = A.members.find(m => m.name === '隅柱') || A.members.find(m => /隅/.test(m.name));
   if (target) for (const i of sel) { const v = (A.poly || [])[i]; if (v) { target.pos.push({ x: v[0], y: v[1], added: true }); } }
@@ -1477,7 +1534,7 @@ function sideInfo() { // 記号のない辺と、そこにある幹線の端
   return out;
 }
 function applySideAdds() {
-  const key = 'sides:' + (A.info.title || fileName), sel = store.get(key, null) ?? SIDE_SEED[A.info.title] ?? [];
+  const key = 'sides:' + sheetTag(), sel = store.get(key, null) ?? SIDE_SEED[A.info.title] ?? [];
   A.sideAdds = sel; A.bareSides = sideInfo();
   const peri = A.members.find(m => m.name === '周囲柱') || A.members.find(m => isPerimPost(m) && !/隅/.test(m.name));
   const hashi = A.members.find(m => m.name === '端柱');
@@ -1501,7 +1558,7 @@ function renderCorners() {
 }
 // ---------- 現場の登録と地図 ----------
 const SITE_SEED = {};
-const siteKey = () => 'site:' + (A.info.title || fileName);
+const siteKey = () => 'site:' + sheetTag();
 function exifGPS(buf) {
   const d = new DataView(buf); if (d.byteLength < 4 || d.getUint16(0) !== 0xFFD8) return null; let o = 2;
   while (o + 4 < d.byteLength) { const mk = d.getUint16(o), len = d.getUint16(o + 2);
@@ -1616,7 +1673,7 @@ function loadSite() {
 // 項目は以前のアプリ（server.py の contracts / changeReasons）に合わせる。条項と書式も以前のアプリ（web/app.js）と同じ。
 // 契約条項は以前のアプリ（web/app.js の defaultContractTerms）と同じ文面
 const DEFAULT_TERMS = "第1条（総則・契約図書）\n発注者及び受注者は、対等な立場で信義に従い、本契約書、見積書、図面、仕様書、工程表その他双方が合意した書類に基づき本工事を履行する。書類間に相違がある場合は、双方協議の上、書面で確認する。\n\n第2条（工事内容及び施工）\n受注者は、契約図書及び関係法令に従い、善良な管理者の注意をもって工事を施工する。果樹園設備工事では、棚・支柱・ワイヤー・アンカー・暗渠・排水設備等の配置、既存樹木・灌水設備・埋設物及び農作業への影響を事前に確認する。\n\n第3条（権利義務の譲渡及び一括下請負）\n当事者は、相手方の書面による承諾なく、本契約上の権利義務を第三者へ譲渡してはならない。受注者は、工事の全部又は主要部分を一括して第三者へ請け負わせてはならない。\n\n第4条（支給材料・貸与品及び施工条件）\n発注者が支給する材料又は貸与する機械は、品名、数量、品質、引渡時期及び返還方法を別途書面で定める。発注者は、工事用地への進入、作業場所、電気・水道の利用、境界、地下埋設物その他施工に必要な情報を受注者へ提供する。\n\n第5条（設計変更・追加工事・工事の中止）\n発注者が工事内容の変更、追加、着手延期又は中止を求める場合、受注者は変更内容、請負代金及び工期への影響を提示し、双方は施工前に書面で合意する。緊急時を除き、書面合意のない追加工事は行わない。\n\n第6条（現場条件の相違）\n地盤、地下水、岩盤、埋設物、樹木の根、既設配管その他事前に合理的に予見できなかった条件が判明したときは、受注者は速やかに発注者へ通知し、工法、工期、請負代金及び損害負担を協議する。\n\n第7条（不可抗力）\n天災、異常気象、感染症、行政上の措置その他当事者の責めに帰すことができない事由により工事に影響が生じた場合、当事者は工期の変更、損害の負担及び工事継続の可否を協議し、書面で定める。\n\n第8条（価格等の変動）\n契約締結後に資材価格、労務費、運送費その他の価格が著しく変動し、当初の請負代金が明らかに不適当となった場合、当事者は客観的資料に基づき請負代金又は工事内容の変更を協議する。\n\n第9条（第三者損害及び安全管理）\n受注者は施工中の安全管理に努め、受注者の責めに帰すべき事由により第三者又は発注者の財産に損害を与えた場合、その損害を負担する。ただし、発注者の指示又は提供情報の誤り等に起因する損害は、双方協議して負担を定める。\n\n第10条（検査・完成・引渡し）\n受注者は工事完成後、発注者へ通知する。発注者は通知後速やかに検査し、契約内容に適合すると認めたときは工事目的物の引渡しを受ける。軽微な手直しがある場合は、期限を定めて補修後に引渡しを行う。\n\n第11条（請負代金の支払）\n発注者は、本契約書に定める支払条件に従い請負代金を支払う。振込手数料の負担、前払金、出来高払及び最終支払の時期は、本契約書又は別紙で定める。\n\n第12条（契約不適合責任）\n引渡された工事目的物が契約内容に適合しない場合、発注者は受注者へ相当の期間を定めて通知し、補修を求めることができる。責任期間及び範囲は本契約書の定めによる。ただし、通常損耗、発注者の使用・維持管理の不備、第三者による改変又は不可抗力に起因するものを除く。\n\n第13条（履行遅滞・契約違反）\n当事者の責めに帰すべき事由により履行が遅延し又は契約違反が生じた場合、相手方は相当の期間を定めて履行を催告できる。損害賠償又は違約金を定める場合は、合理的な算定根拠に基づき別途書面で定める。\n\n第14条（解除）\n当事者が重大な契約違反をし、相当期間を定めた催告後も是正しない場合、相手方は契約を解除できる。支払停止、破産手続開始、反社会的勢力との関係その他契約継続が困難な事由がある場合は、催告なく解除できる。\n\n第15条（法令遵守・労務費）\n受注者は建設業法、労働関係法令、安全衛生関係法令その他適用法令を遵守し、技能労働者の適正な賃金支払及び社会保険加入に配慮する。\n\n第16条（協議及び紛争解決）\n本契約に定めのない事項又は疑義が生じた事項は、当事者が誠実に協議して解決する。協議で解決しない場合は、建設工事紛争審査会のあっせん若しくは調停又は本契約書に定める合意管轄裁判所による。";
-const ctKey = () => 'contract:' + (A.info.title || fileName);
+const ctKey = () => CUR ? 'contract' : 'contract:' + (A.info.title || fileName);
 let CT = null;
 function defaultContract() {
   return { id: uid(), number: `CTR-${new Date().getFullYear()}-001`, contractDate: todayStr(), status: '下書き', sourceEstimateId: '', ownerName: '', ownerAddress: '', ownerContact: '', title: '果樹園設備施工工事', location: '',
@@ -1625,11 +1682,11 @@ function defaultContract() {
     documents: '本契約書、見積書、図面、仕様書、工程表及び双方が書面で合意した資料', suppliedMaterials: 'なし（発注者支給品がある場合は、品名・数量・引渡日を記載）', warrantyPeriodMonths: 12,
     disputeVenue: '広島地方裁判所又は広島簡易裁判所', specialTerms: '既存樹木、灌水設備、排水設備、地下埋設物及び農作業への影響が見込まれる場合は、施工前に発注者と受注者が対応を協議する。', terms: DEFAULT_TERMS, changeReasons: [] };
 }
-function loadCT() { CT = store.get(ctKey(), null); if (!CT || String(CT.terms || '').includes('【仮の文案】')) CT = defaultContract(); }
+function loadCT() { CT = store.get(ctKey(), null) ?? (CUR ? withSheet(0, () => store.get('contract:' + (A.info.title || fileName), null)) : null); if (!CT || String(CT.terms || '').includes('【仮の文案】')) CT = defaultContract(); }
 function saveCT() { store.set(ctKey(), CT); }
 function scopeFromDrawing() {
   const d = drawingCounts();
-  return `棚・支柱・ワイヤー・アンカー等の果樹園設備施工一式（ぶどう新短梢メッシュ棚）\n棚面積 約${Math.round(quantities().area).toLocaleString()}㎡、棚面の高さ ${params.shelf}m\n柱: 隅柱・隅直柱 ${d.corner}本、周囲柱 ${d.peri}本、端柱 ${d.end}本、中柱 ${d.mid}本／アンカー: 控え ${d.guys}本、引下 ${d.sa}本\n幹線 約${d.wire.toLocaleString()}m、周囲線 約${d.perim.toLocaleString()}m`;
+  return `棚・支柱・ワイヤー・アンカー等の果樹園設備施工一式（ぶどう新短梢メッシュ棚）\n棚面積 約${Math.round(totalArea()).toLocaleString()}㎡、棚面の高さ ${params.shelf}m\n柱: 隅柱・隅直柱 ${d.corner}本、周囲柱 ${d.peri}本、端柱 ${d.end}本、中柱 ${d.mid}本／アンカー: 控え ${d.guys}本、引下 ${d.sa}本\n幹線 約${d.wire.toLocaleString()}m、周囲線 約${d.perim.toLocaleString()}m`;
 }
 function importFromEstimate() {
   if (!EST) loadEst(); const R = calcAll(materialInfo());
@@ -1726,12 +1783,33 @@ function ctClick(e) {
 async function openFile(f) {
   if (!f) return; $('err').textContent = `「${f.name}」を読み込んでいます…`;
   let u; try { u = new Uint8Array(await f.arrayBuffer()); } catch (e) { $('err').textContent = `「${f.name}」を開けませんでした（${e.message || e}）`; return; }
-  const before = A; load(u, f.name); if (A && A !== before) { saveDrawing(u, f.name); touchProject({ title: A.info.title || f.name }); saveProjects(); }
+  const target = ADD_SHEET ? SHEETS.length : SHEET; ADD_SHEET = false;
+  if (target !== SHEET && A) { keepSheet(); SHEET = target; DEM = null; }
+  const before = A; load(u, f.name);
+  if (A && A !== before) { saveDrawing(u, f.name, SHEET); touchProject({ title: SHEETS.filter(Boolean).map(o => o.A.info.title || o.fileName).join('／') }); saveProjects();
+    if (SHEET > 0 && EST && !EST.sections.some(x => x.sheet === SHEET)) { const sec = newSection(`${'ABCDEFG'[EST.sections.length] || EST.sections.length + 1}棚施工（図面${SHEET + 1}）`); sec.sheet = SHEET; EST.sections.push(sec); saveEst(); renderAll(); }
+    renderSheets(); }
+  else if (!A || A === before) { if (SHEETS[SHEET] == null && SHEETS.length) { SHEET = SHEETS.length - 1; const o = SHEETS[SHEET]; doc = o.doc; A = o.A; fileName = o.fileName; BASE_MEMBERS = o.BASE_MEMBERS; } }
 }
 $('file').addEventListener('change', e => { openFile(e.target.files[0]); e.target.value = ''; });
 // 最後に開いた図面をブラウザに保存し、次に開いたとき・データを移したときに自動で読み込む
-function saveDrawing(u, name) { if (u.length > 3e6) return; let b = ''; for (let i = 0; i < u.length; i += 0x8000) b += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); store.set('drawing:last', { name, b64: btoa(b) }); }
-function loadSaved() { const d = store.get('drawing:last', null); if (!d || !d.b64) return false; try { const b = atob(d.b64), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); load(u, d.name); return !!A; } catch (e) { return false; } }
+let ADD_SHEET = false;
+const dKey = i => i ? 'drawing:' + i : 'drawing:last';
+function saveDrawing(u, name, i = 0) { if (u.length > 3e6) return; let b = ''; for (let k = 0; k < u.length; k += 0x8000) b += String.fromCharCode.apply(null, u.subarray(k, k + 0x8000)); store.set(dKey(i), { name, b64: btoa(b) }); }
+function removeSheet(i) { if (!CUR || i === 0 || !SHEETS[i]) return; raw.del(pkey(dKey(i))); raw.del(pkey('manual:' + i)); if (EST) { EST.sections = EST.sections.filter(x => x.sheet !== i); if (!EST.sections.length) EST.sections.push(newSection('A棚施工')); saveEst(); }
+  if (SHEET === i) switchSheet(0); SHEETS.length = i; touchProject({ title: SHEETS.map(o => o.A.info.title || o.fileName).join('／') }); saveProjects(); renderSheets(); renderAll(); }
+function renderSheets() { const el = $('sheetBar'); if (!el) return; if (!CUR || !A) { el.innerHTML = ''; return; }
+  el.innerHTML = SHEETS.map((o, i) => o ? `<button type="button" class="sheettab${i === SHEET ? ' on' : ''}" data-sheet="${i}">図面${i + 1}：${esc(o.A.info.title || o.fileName)}</button>${i ? `<button type="button" class="ghost small" data-sheetdel="${i}" title="この図面を外す">外す</button>` : ''}` : '').join('') +
+    (SHEETS.length < 2 ? '<button type="button" class="ghost" id="addSheet">＋ 2枚目の図面を追加（同じ契約で畑が2枚のとき）</button>' : '') +
+    (SHEETS.length > 1 ? '<span class="note">見積り・契約書・資材の数量は2枚分をまとめます。平面図・立面図・3D・地図は選んだ図面のものです。</span>' : ''); }
+function loadSaved() { const d = store.get('drawing:last', null); if (!d || !d.b64) return false; try { const b = atob(d.b64), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); load(u, d.name);
+    if (A && CUR) { const d2 = store.get(dKey(1), null); if (d2 && d2.b64) { const b2 = atob(d2.b64), u2 = new Uint8Array(b2.length); for (let i = 0; i < b2.length; i++) u2[i] = b2.charCodeAt(i);
+      keepSheet(); const keep = SHEETS[0]; SHEET = 1; try { doc = JWW.parse(u2); fileName = d2.name; analyzeDoc(); keepSheet(); } catch (e) { SHEETS.length = 1; } SHEET = 0; doc = keep.doc; A = keep.A; fileName = keep.fileName; BASE_MEMBERS = keep.BASE_MEMBERS; } }
+    renderSheets(); return !!A; } catch (e) { return false; } }
+$('sheetBar').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'addSheet') { ADD_SHEET = true; $('err').textContent = '2枚目の図面を選んでください'; $('file').click(); return; }
+  if (b.dataset.sheet != null) switchSheet(+b.dataset.sheet);
+  if (b.dataset.sheetdel != null) { if (b.dataset.confirm) removeSheet(+b.dataset.sheetdel); else { b.dataset.confirm = '1'; b.textContent = 'もう一度押すと外す'; b.classList.add('danger'); } } });
 const dz = $('drop');
 dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
 dz.addEventListener('dragleave', () => dz.classList.remove('over'));
@@ -1744,9 +1822,9 @@ for (const [id, k, lo, hi] of [['embed', 'embed', 0, 2], ['protrude', 'protrude'
 $('protrudeNote').textContent = '';
 $('shelf').addEventListener('input', e => { const v = parseFloat(e.target.value); if (v > 0.5 && v < 4) { params.shelf = v; store.set('params', params); renderElev(); render3d(); } });
 $('corners').addEventListener('change', e => {
-  if (e.target.dataset.side != null) { const i = +e.target.dataset.side, key = 'sides:' + (A.info.title || fileName); let sel = (A.sideAdds || []).filter(x => x !== i); if (e.target.checked) sel.push(i); store.set(key, sel); A.members = BASE_MEMBERS; applyCornerAdds(); renderAll(); return; }
+  if (e.target.dataset.side != null) { const i = +e.target.dataset.side, key = 'sides:' + sheetTag(); let sel = (A.sideAdds || []).filter(x => x !== i); if (e.target.checked) sel.push(i); store.set(key, sel); A.members = BASE_MEMBERS; applyCornerAdds(); renderAll(); return; }
   const i = +e.target.dataset.i; if (isNaN(i)) return;
-  const key = 'corners:' + (A.info.title || fileName); let sel = (A.cornerAdds || []).filter(x => x !== i); if (e.target.checked) sel.push(i); store.set(key, sel);
+  const key = 'corners:' + sheetTag(); let sel = (A.cornerAdds || []).filter(x => x !== i); if (e.target.checked) sel.push(i); store.set(key, sel);
   A.members = BASE_MEMBERS; applyCornerAdds(); renderAll(); });
 $('postTable').addEventListener('change', e => { const n = e.target.dataset.m; if (!n) return; const v = parseFloat(e.target.value);
   params.lenOv = params.lenOv || {}; if (v >= 1000 && v <= 5000) params.lenOv[n] = { L: v, src: '手入力' }; store.set('params', params); renderElev(); render3d(); });
