@@ -630,7 +630,7 @@ function memberLen(m) {
 }
 function postShape(m) {
   const { L } = memberLen(m), H = params.shelf, e = params.embed, above = L - e;
-  if (isPerimPost(m)) { const c = Math.min(1, H / above); return { perim: true, th: Math.acos(c), above, emb: e, ok: above >= H }; }
+  if (isPerimPost(m)) { const c = Math.min(1, H / above); return { perim: true, th: Math.acos(c), above, emb: e, pro: Math.max(0, above - H), ok: above >= H }; } // pro: 垂直に建てる場合（へこんだ角の直柱など）の棚面からの突き出し
   if (/中柱/.test(m.name) && params.protrude != null) { // 中柱は突き出し量（雨避けメッシュの幅で決まる）を優先し、根入れを逆算
     const pro = params.protrude, emb = L - H - pro; return { perim: false, th: 0, above: H + pro, emb, pro, ok: emb >= 0, fixedPro: true }; }
   return { perim: false, th: 0, above, emb: e, pro: above - H, ok: above >= H };
@@ -758,7 +758,7 @@ function renderElev() {
   for (const p of anchors) { const uu = U([p.x, p.y]), u = X(uu), c = memberColor(p.mi);
     o.push(`<line x1="${u}" y1="${Y(p.g + H)}" x2="${u}" y2="${Y(p.g - 0.5)}" stroke="${c}" stroke-width="1.6" stroke-dasharray="5 4"/><path d="M${u - 7} ${Y(p.g - 0.5)} h14 l-7 10z" fill="${c}"/>`); }
   for (const p of posts) { const c = memberColor(p.mi), w = Math.max(4, (p.m.dia || 40) / 1000 * sx * 1.6);
-    const tip = `${p.m.name} ${p.m.spec}／${p.concave ? 'へこんだ角のため垂直（控えは内側へ2本）・' : p.perim ? `外側へ${(p.sh.th * 180 / Math.PI).toFixed(0)}°傾斜・` : `垂直・棚面から${p.sh.pro.toFixed(2)}m突き出し・`}根入れ${p.sh.emb.toFixed(2)}m＋${baseType(p.m)}`;
+    const tip = `${p.m.name} ${p.m.spec}／${p.concave ? 'へこんだ角のため垂直（控えは内側へ2本）・' : p.perim ? `外側へ${(p.sh.th * 180 / Math.PI).toFixed(0)}°傾斜・` : `垂直・棚面から${(p.sh.pro || 0).toFixed(2)}m突き出し・`}根入れ${p.sh.emb.toFixed(2)}m＋${baseType(p.m)}`;
     // 受け石
     const plate = baseType(p.m) === 'プラベース', sw = (plate ? 0.15 : 0.3) * sx, shh = (plate ? 0.03 : 0.12) * sx;
     o.push(`<rect x="${X(U(p.bot)) - sw / 2}" y="${Y(p.bot[2])}" width="${sw}" height="${Math.max(2, shh)}" rx="2" fill="${plate ? 'var(--ink3)' : 'var(--stone)'}"><title>${baseType(p.m)}</title></rect>`);
