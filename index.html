@@ -94,6 +94,7 @@ body.start>header,body.start>main,body.start>footer.appfoot{display:none}body:no
 .newprj{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;max-width:640px;margin:0 auto}.newprj input{flex:1;min-width:220px;font-size:17px;padding:12px 14px}.newprj .bigbtn{border:0;cursor:pointer;font-size:18px;padding:12px 32px}
 .prj a b{color:var(--ink)}.prj>div>a{text-decoration:none}
 .prjtitle{font-size:15px;font-weight:700;opacity:.9;margin-bottom:4px}.btnlink{display:inline-flex;align-items:center;padding:8px 14px;border-radius:10px;background:var(--accent);color:#fff;text-decoration:none;font-weight:700}.danger{color:#c0392b!important;border-color:#c0392b!important}
+dialog.dlg{border:0;border-radius:16px;padding:20px 22px;width:min(880px,94vw);max-height:90vh;overflow:auto;background:var(--card,#fff);color:var(--ink);box-shadow:0 10px 40px #0006}dialog.dlg::backdrop{background:#0008}.dlghead{display:flex;justify-content:space-between;align-items:center;gap:12px}.dlghead h3{margin:0}
 .pin3 span{display:block;width:26px;height:26px;border-radius:50%;background:var(--accent);border:3px solid #fff;box-shadow:0 1px 6px #0008;cursor:grab}
 td.chg{color:var(--accent);font-weight:700}
 footer{padding:20px 0 40px;color:var(--ink3);font-size:13px}
@@ -162,10 +163,12 @@ table.koji tr.tot td{font-weight:700;font-size:16px}
     <div class="newprj"><input type="text" id="prjName" placeholder="見積もりの名前（例：○○様 ぶどう棚）" aria-label="見積もりの名前"><button type="button" id="prjNew" class="bigbtn">新規作成</button></div><p id="prjMsg" class="note"></p></div>
   <div class="card"><h2>保存した見積もり</h2><p class="lead">見積もりは名前ごとに保存されます。図面・現場の位置・見積り・契約書は、見積もりごとに別々です。名前を押すと続きから開きます。</p><div id="prjList"></div></div>
   <div class="card"><h2>発行者マスター</h2><p class="lead">見積書・請求書・契約書・変更理由書に印字する発行者（受注者）を登録します。複数登録でき、見積もりごとに選べます。「既定」の発行者が最初に選ばれます。</p>
-    <div id="issList"></div><div id="issForm"></div></div>
-  <div class="card"><h2>保存データの引っ越し</h2><p class="lead">保存した見積もり（図面・地図の位置合わせ・見積り・契約書）と発行者は、このブラウザの中だけに保存されます。別の開き方（ファイルとURL）や別のパソコンに移すときは、元の画面で「書き出す」、移す先で「読み込む」を使います。読み込むと、同じ項目は上書きされます。</p>
+    <div id="issList"></div><div class="ctrl"><button type="button" id="issAdd">発行者を新しく登録</button></div></div>
+  <dialog id="issDlg" class="dlg" aria-label="発行者の登録"><div id="issForm"></div></dialog>
+  <div class="card"><h2>保存データの引っ越し</h2><p class="lead">別の開き方（ファイルとURL）や別のパソコンへ、保存した見積もりと発行者をまとめて移します。</p><div class="ctrl"><button type="button" id="bkOpen">保存データの引っ越しを開く</button></div></div>
+  <dialog id="bkDlg" class="dlg" aria-labelledby="bkH"><div class="dlghead"><h3 id="bkH">保存データの引っ越し</h3><button type="button" class="ghost dlgx" data-close="bkDlg" aria-label="閉じる">閉じる</button></div><p class="lead">保存した見積もり（図面・地図の位置合わせ・見積り・契約書）と発行者は、このブラウザの中だけに保存されます。別の開き方（ファイルとURL）や別のパソコンに移すときは、元の画面で「書き出す」、移す先で「読み込む」を使います。読み込むと、同じ項目は上書きされます。</p>
     <div class="ctrl"><button type="button" id="bkOut">書き出す</button><label class="ghost">ファイルを選ぶ<input type="file" id="bkFile" accept=".json,application/json"></label><button type="button" id="bkIn" class="ghost">読み込む</button></div>
-    <textarea id="bkText" rows="3" style="width:100%;margin-top:8px" placeholder="書き出したファイルを選ぶか、書き出した文字をここに貼り付けて「読み込む」"></textarea><p id="bkMsg" class="note"></p></div>
+    <textarea id="bkText" rows="3" style="width:100%;margin-top:8px" placeholder="書き出したファイルを選ぶか、書き出した文字をここに貼り付けて「読み込む」"></textarea><p id="bkMsg" class="note"></p></dialog>
   <p class="note">入力した内容はこのブラウザの中だけに保存します。</p>
 </section>
 <header><div class="wrap">
@@ -1805,20 +1808,23 @@ function loadSample() { if (!SAMPLE_B64) return; const b = atob(SAMPLE_B64); con
 let ISS_EDIT = null; // 編集中の発行者
 function renderStart() {
   $('issList').innerHTML = ISSUERS.length ? ISSUERS.map(i => `<div class="isscard${i.id === ISSUER_DEFAULT ? ' def' : ''}"><div><b>${esc(i.name || '(名前なし)')}</b>${i.id === ISSUER_DEFAULT ? '<span class="tag">既定</span>' : ''}<br><small>${esc([i.contact, i.address, i.phone].filter(Boolean).join('　'))}</small></div>
-    <div class="ctrl"><button type="button" class="ghost" data-iss-act="edit" data-id="${esc(i.id)}">編集</button>${i.id === ISSUER_DEFAULT ? '' : `<button type="button" class="ghost" data-iss-act="def" data-id="${esc(i.id)}">既定にする</button>`}<button type="button" class="ghost" data-iss-act="del" data-id="${esc(i.id)}">削除</button></div></div>`).join('') : '<p class="note">まだ登録がありません。下の欄に入力して「登録する」を押してください。</p>';
+    <div class="ctrl"><button type="button" class="ghost" data-iss-act="edit" data-id="${esc(i.id)}">編集</button>${i.id === ISSUER_DEFAULT ? '' : `<button type="button" class="ghost" data-iss-act="def" data-id="${esc(i.id)}">既定にする</button>`}<button type="button" class="ghost" data-iss-act="del" data-id="${esc(i.id)}">削除</button></div></div>`).join('') : '<p class="note">まだ登録がありません。「発行者を新しく登録」を押して登録してください。</p>';
   const v = ISS_EDIT || {};
-  $('issForm').innerHTML = `<h3>${ISS_EDIT ? '発行者を編集' : '発行者を新しく登録'}</h3><div class="fgrid">${ISS_FIELDS.map(([k, t]) => k === 'bankType' ? `<label>${t}<select id="iss-${k}">${BANK_TYPES.map(o => `<option${(v[k] || '普通') === o ? ' selected' : ''}>${o}</option>`).join('')}</select></label>` : `<label>${t}<input id="iss-${k}" data-isf="${k}" type="text"${k === 'bankNo' ? ' inputmode="numeric"' : ''} value="${esc(v[k] || '')}"></label>`).join('')}</div>
+  $('issForm').innerHTML = `<div class="dlghead"><h3>${ISS_EDIT ? '発行者を編集' : '発行者を新しく登録'}</h3><button type="button" class="ghost" id="issCancel">閉じる</button></div><div class="fgrid">${ISS_FIELDS.map(([k, t]) => k === 'bankType' ? `<label>${t}<select id="iss-${k}">${BANK_TYPES.map(o => `<option${(v[k] || '普通') === o ? ' selected' : ''}>${o}</option>`).join('')}</select></label>` : `<label>${t}<input id="iss-${k}" data-isf="${k}" type="text"${k === 'bankNo' ? ' inputmode="numeric"' : ''} value="${esc(v[k] || '')}"></label>`).join('')}</div>
     ${v.bank && !v.bankName && !v.bankNo ? `<p class="note">以前の振込先（1欄で入力したもの）：${esc(v.bank)}<br>上の欄に分けて入力すると、こちらの代わりに印字します。入力するまではこのまま印字します。</p>` : ''}
-    <div class="ctrl"><button type="button" id="issSave">${ISS_EDIT ? '変更を保存' : '登録する'}</button>${ISS_EDIT ? '<button type="button" id="issCancel" class="ghost">やめる</button>' : ''}<span id="issMsg" class="note"></span></div>`;
+    <div class="ctrl"><button type="button" id="issSave">${ISS_EDIT ? '変更を保存' : '登録する'}</button><button type="button" id="issCancel2" class="ghost">やめる</button><span id="issMsg" class="note"></span></div>`;
 }
 $('startPage').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.id === 'issSave') { const o = {}; for (const [k] of ISS_FIELDS) o[k] = $('iss-' + k).value.trim(); if (!o.name) { $('issMsg').textContent = '会社名・屋号を入れてください'; return; }
     if (ISS_EDIT) Object.assign(ISSUERS.find(i => i.id === ISS_EDIT.id), o); else { const n = Object.assign({ id: uid() }, o); ISSUERS.push(n); if (!ISSUER_DEFAULT || !ISSUERS.some(i => i.id === ISSUER_DEFAULT)) { ISSUER_DEFAULT = n.id; store.set('issuerDefault', ISSUER_DEFAULT); } }
-    store.set('issuers', ISSUERS); ISS_EDIT = null; renderStart(); return; }
-  if (b.id === 'issCancel') { ISS_EDIT = null; renderStart(); return; }
+    store.set('issuers', ISSUERS); ISS_EDIT = null; $('issDlg').close(); renderStart(); return; }
+  if (b.id === 'issCancel' || b.id === 'issCancel2') { ISS_EDIT = null; $('issDlg').close(); renderStart(); return; }
+  if (b.id === 'issAdd') { ISS_EDIT = null; renderStart(); $('issDlg').showModal(); $('iss-name').focus(); return; }
+  if (b.id === 'bkOpen') { $('bkMsg').textContent = ''; $('bkDlg').showModal(); return; }
+  if (b.dataset.close) { $(b.dataset.close).close(); return; }
   const act = b.dataset.issAct, id = b.dataset.id; if (!act) return;
-  if (act === 'edit') { ISS_EDIT = Object.assign({}, ISSUERS.find(i => i.id === id)); renderStart(); $('issForm').scrollIntoView({ behavior: 'smooth' }); }
+  if (act === 'edit') { ISS_EDIT = Object.assign({}, ISSUERS.find(i => i.id === id)); renderStart(); $('issDlg').showModal(); }
   if (act === 'def') { ISSUER_DEFAULT = id; store.set('issuerDefault', id); renderStart(); }
   if (act === 'del') { ISSUERS = ISSUERS.filter(i => i.id !== id); if (ISSUER_DEFAULT === id) { ISSUER_DEFAULT = ISSUERS[0]?.id || ''; store.set('issuerDefault', ISSUER_DEFAULT); } store.set('issuers', ISSUERS); renderStart(); }
 });
