@@ -91,6 +91,9 @@ body.start>header,body.start>main,body.start>footer.appfoot{display:none}body:no
 .backlink{display:inline-block;margin-bottom:6px;font-size:14px;color:inherit;opacity:.85}.ghostlink{font-size:14px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:9999;max-width:90vw}
 #nodocMsg{display:none}body.nodoc #nodocMsg{display:block;margin-top:16px;padding:14px 18px;border-radius:12px;background:var(--accent);color:#fff;font-size:16px}body.nodoc #nodocMsg b{display:block;font-size:18px}body.nodoc>main{display:none}
+.newprj{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;max-width:640px;margin:0 auto}.newprj input{flex:1;min-width:220px;font-size:17px;padding:12px 14px}.newprj .bigbtn{border:0;cursor:pointer;font-size:18px;padding:12px 32px}
+.prj a b{color:var(--ink)}.prj>div>a{text-decoration:none}
+.prjtitle{font-size:15px;font-weight:700;opacity:.9;margin-bottom:4px}.btnlink{display:inline-flex;align-items:center;padding:8px 14px;border-radius:10px;background:var(--accent);color:#fff;text-decoration:none;font-weight:700}.danger{color:#c0392b!important;border-color:#c0392b!important}
 .pin3 span{display:block;width:26px;height:26px;border-radius:50%;background:var(--accent);border:3px solid #fff;box-shadow:0 1px 6px #0008;cursor:grab}
 td.chg{color:var(--accent);font-weight:700}
 footer{padding:20px 0 40px;color:var(--ink3);font-size:13px}
@@ -156,21 +159,22 @@ table.koji tr.tot td{font-weight:700;font-size:16px}
 <section id="startPage" class="wrap">
   <div class="hero"><h1>設備施工見積もり作成アプリ</h1>
     <p>JW CADの図面から、立面図・資材の数量・施工見積り・見積書・請求書・工事請負契約書を作ります。</p>
-    <a class="bigbtn" href="#estimate">見積もり作成</a><p id="lastDw" class="note" style="margin:14px 0 0"></p></div>
+    <div class="newprj"><input type="text" id="prjName" placeholder="見積もりの名前（例：○○様 ぶどう棚）" aria-label="見積もりの名前"><button type="button" id="prjNew" class="bigbtn">新規作成</button></div><p id="prjMsg" class="note"></p></div>
+  <div class="card"><h2>保存した見積もり</h2><p class="lead">見積もりは名前ごとに保存されます。図面・現場の位置・見積り・契約書は、見積もりごとに別々です。名前を押すと続きから開きます。</p><div id="prjList"></div></div>
   <div class="card"><h2>発行者マスター</h2><p class="lead">見積書・請求書・契約書・変更理由書に印字する発行者（受注者）を登録します。複数登録でき、見積もりごとに選べます。「既定」の発行者が最初に選ばれます。</p>
     <div id="issList"></div><div id="issForm"></div></div>
-  <div class="card"><h2>保存データの引っ越し</h2><p class="lead">発行者・見積り・契約書・地図の位置合わせ・最後に開いた図面は、このブラウザの中だけに保存されます。別の開き方（ファイルとURL）や別のパソコンに移すときは、元の画面で「書き出す」、移す先で「読み込む」を使います。読み込むと、同じ項目は上書きされます。</p>
+  <div class="card"><h2>保存データの引っ越し</h2><p class="lead">保存した見積もり（図面・地図の位置合わせ・見積り・契約書）と発行者は、このブラウザの中だけに保存されます。別の開き方（ファイルとURL）や別のパソコンに移すときは、元の画面で「書き出す」、移す先で「読み込む」を使います。読み込むと、同じ項目は上書きされます。</p>
     <div class="ctrl"><button type="button" id="bkOut">書き出す</button><label class="ghost">ファイルを選ぶ<input type="file" id="bkFile" accept=".json,application/json"></label><button type="button" id="bkIn" class="ghost">読み込む</button></div>
     <textarea id="bkText" rows="3" style="width:100%;margin-top:8px" placeholder="書き出したファイルを選ぶか、書き出した文字をここに貼り付けて「読み込む」"></textarea><p id="bkMsg" class="note"></p></div>
   <p class="note">入力した内容はこのブラウザの中だけに保存します。</p>
 </section>
 <header><div class="wrap">
-  <div><a class="backlink" href="#">← スタートページへ</a><h1>JW CAD図面から<br>立面図と見積りを作る</h1>
+  <div><a class="backlink" href="#">← スタートページへ（見積もりの一覧）</a><div id="prjTitle" class="prjtitle"></div><h1>JW CAD図面から<br>立面図と見積りを作る</h1>
   <p>JWWファイルを読み込むと、凡例の記号から柱やアンカーを数え、外周線と幹線から延長と面積を測り、立面図・断面図・3D図面と見積書を自動で作ります。試作版です。</p></div>
   <div id="drop"><div>JWWファイルをここにドロップ</div>
     <div class="btns"><label class="fbtn">ファイルを選ぶ<input id="file" type="file"></label><button id="sampleBtn" class="ghost" type="button" hidden>サンプル図面に戻す</button></div>
     <p id="err" role="alert"></p></div>
-  <div id="nodocMsg"><b>まずJWWファイルを選んでください。</b>「ファイルを選ぶ」を押すか、ファイルをドロップすると、平面図・立面図・3D・資材の数量・見積りが出ます。次からは最後に開いた図面が自動で出ます。</div>
+  <div id="nodocMsg"><b>この見積もりに図面を入れてください。</b>「ファイルを選ぶ」を押すか、JWWファイルをドロップすると、平面図・立面図・3D・資材の数量・見積りが出ます。図面はこの見積もりに保存され、次に開いたときも出ます。</div>
 </div></header>
 <main class="wrap">
   <div id="meta"></div>
@@ -531,8 +535,36 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const yen = v => '¥' + Math.round(v).toLocaleString('ja-JP');
 const f1 = v => (Math.round(v * 10) / 10).toLocaleString('ja-JP');
 const COLORS = ['#b3261e', '#d97706', '#7c3aed', '#2563eb', '#0d9488', '#db2777', '#65a30d', '#475569'];
-const store = { get(k, d) { try { const v = localStorage.getItem('jwtana:' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem('jwtana:' + k, JSON.stringify(v)); } catch (e) {} } };
+// ---- 保存（見積もりごとに分ける） ----
+// 図面・現場・見積り・契約・設定は、開いている見積もり（案件）ごとに 'jwtana:p:<id>:<key>' に保存する。発行者・単価などは共通。
+const PER_PROJECT = /^(site:|corners:|sides:|est:|contract:|drawing:last$|params$|meisai$)/;
+const raw = { get(k) { try { return localStorage.getItem('jwtana:' + k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem('jwtana:' + k, v); return true; } catch (e) { return false; } },
+  del(k) { try { localStorage.removeItem('jwtana:' + k); } catch (e) {} }, keys() { const o = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('jwtana:')) o.push(k.slice(7)); } } catch (e) {} return o; } };
+let CUR = (location.hash.match(/^#p-([a-z0-9]+)$/) || [])[1] || null; // 開いている見積もりのid
+const pkey = k => CUR && PER_PROJECT.test(k) ? `p:${CUR}:${k}` : k;
+const store = { get(k, d) { let v = raw.get(pkey(k)); if (v == null && CUR && k === 'params') v = raw.get(k); try { return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { const ok = raw.set(pkey(k), JSON.stringify(v)); if (!ok) { const e = document.getElementById('err'); if (e) e.textContent = 'ブラウザの保存容量がいっぱいで保存できませんでした。使わない見積もりを削除するか、「書き出す」で控えを取ってから整理してください。'; } if (CUR && PER_PROJECT.test(k)) touchProject(); return ok; } };
+let PROJECTS = (() => { try { return JSON.parse(raw.get('projects')) || []; } catch (e) { return []; } })();
+function saveProjects() { raw.set('projects', JSON.stringify(PROJECTS)); }
+function touchProject(extra) { const p = PROJECTS.find(x => x.id === CUR); if (!p) return; p.updatedAt = Date.now(); if (extra) Object.assign(p, extra); clearTimeout(touchProject.t); touchProject.t = setTimeout(saveProjects, 300); }
+function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+// 以前（見積もりごとに分ける前）の保存内容を1件目の見積もりとして引き継ぐ（元の内容は消さない）
+function migrateLegacy() {
+  if (raw.get('legacyDone')) return;
+  const legacy = raw.keys().filter(k => PER_PROJECT.test(k) && k !== 'params');
+  if (legacy.length) {
+    const id = newId(); let name = '以前の見積もり', title = '';
+    try { const d = JSON.parse(raw.get('drawing:last') || 'null');
+      if (d && d.b64) { const b = atob(d.b64), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); title = JWW.analyze(JWW.parse(u)).info.title || d.name; }
+      const e = legacy.find(k => k.startsWith('est:')); name = title || (e && e.slice(4)) || name; } catch (e) {}
+    for (const k of legacy.concat(raw.get('params') ? ['params'] : [])) raw.set(`p:${id}:${k}`, raw.get(k));
+    for (const k of legacy) raw.del(k); // 見積もりへ移したので、元の場所からは外す（書き出しに二重に入らないように）
+    PROJECTS.push({ id, name, title, createdAt: Date.now(), updatedAt: Date.now(), migrated: true }); saveProjects();
+  }
+  raw.set('legacyDone', '1');
+}
+migrateLegacy();
+if (CUR && !PROJECTS.some(p => p.id === CUR)) CUR = null;
 
 // ----- 仮単価（すべて仮定。実際の単価に置き換えてください） -----
 const DEFAULT_PRICE = {
@@ -1691,7 +1723,7 @@ function ctClick(e) {
 async function openFile(f) {
   if (!f) return; $('err').textContent = `「${f.name}」を読み込んでいます…`;
   let u; try { u = new Uint8Array(await f.arrayBuffer()); } catch (e) { $('err').textContent = `「${f.name}」を開けませんでした（${e.message || e}）`; return; }
-  const before = A; load(u, f.name); if (A && A !== before) saveDrawing(u, f.name);
+  const before = A; load(u, f.name); if (A && A !== before) { saveDrawing(u, f.name); touchProject({ title: A.info.title || f.name }); saveProjects(); }
 }
 $('file').addEventListener('change', e => { openFile(e.target.files[0]); e.target.value = ''; });
 // 最後に開いた図面をブラウザに保存し、次に開いたとき・データを移したときに自動で読み込む
@@ -1772,7 +1804,6 @@ function loadSample() { if (!SAMPLE_B64) return; const b = atob(SAMPLE_B64); con
 // ---------- スタートページ（設備施工見積もり作成アプリ） ----------
 let ISS_EDIT = null; // 編集中の発行者
 function renderStart() {
-  { const d = store.get('drawing:last', null); $('lastDw').textContent = A ? `開く図面：${A.info.title || fileName}${d ? '（前回の図面）' : ''}` : '「見積もり作成」を押して、JWWファイルを選んでください。'; }
   $('issList').innerHTML = ISSUERS.length ? ISSUERS.map(i => `<div class="isscard${i.id === ISSUER_DEFAULT ? ' def' : ''}"><div><b>${esc(i.name || '(名前なし)')}</b>${i.id === ISSUER_DEFAULT ? '<span class="tag">既定</span>' : ''}<br><small>${esc([i.contact, i.address, i.phone].filter(Boolean).join('　'))}</small></div>
     <div class="ctrl"><button type="button" class="ghost" data-iss-act="edit" data-id="${esc(i.id)}">編集</button>${i.id === ISSUER_DEFAULT ? '' : `<button type="button" class="ghost" data-iss-act="def" data-id="${esc(i.id)}">既定にする</button>`}<button type="button" class="ghost" data-iss-act="del" data-id="${esc(i.id)}">削除</button></div></div>`).join('') : '<p class="note">まだ登録がありません。下の欄に入力して「登録する」を押してください。</p>';
   const v = ISS_EDIT || {};
@@ -1793,7 +1824,16 @@ $('startPage').addEventListener('click', e => {
 });
 // ---------- 保存データの引っ越し（別の開き方・別のパソコンへ移す） ----------
 function backupJSON() { const o = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('jwtana:')) o[k] = localStorage.getItem(k); } } catch (e) {} return JSON.stringify({ app: '設備施工見積もり作成アプリ', savedAt: new Date().toLocaleString('ja-JP'), data: o }); }
-function restoreJSON(txt) { const j = JSON.parse(txt); const d = j && j.data; if (!d || typeof d !== 'object') throw new Error('このアプリの書き出しデータではありません'); let n = 0; for (const [k, v] of Object.entries(d)) if (k.startsWith('jwtana:') && typeof v === 'string') { localStorage.setItem(k, v); n++; } return n; }
+function restoreJSON(txt) { const j = JSON.parse(txt); const d = j && j.data; if (!d || typeof d !== 'object') throw new Error('このアプリの書き出しデータではありません');
+  let n = 0, inP = [];
+  for (const [k, v] of Object.entries(d)) { if (!k.startsWith('jwtana:') || typeof v !== 'string') continue;
+    if (k === 'jwtana:projects') { try { inP = JSON.parse(v) || []; } catch (e) {} continue; }
+    if (k === 'jwtana:legacyDone') continue;
+    localStorage.setItem(k, v); n++; }
+  for (const p of inP) { const i = PROJECTS.findIndex(x => x.id === p.id); if (i < 0) PROJECTS.push(p); else if ((p.updatedAt || 0) > (PROJECTS[i].updatedAt || 0)) PROJECTS[i] = p; }
+  saveProjects();
+  if (!d['jwtana:projects']) raw.del('legacyDone'); // 見積もりごとに分ける前の書き出しファイル: 読み直したときに1件の見積もりとして取り込む
+  return n; }
 $('bkOut').addEventListener('click', async () => {
   const txt = backupJSON(), name = `見積もりアプリ_保存データ_${todayStr()}.json`; $('bkText').value = txt; let ok = false;
   try { const dl = window.claude ? await window.claude.use('downloads') : null; if (dl) { await dl.save({ filename: name, data: new Blob([txt], { type: 'application/json' }) }); ok = true; } } catch (e) {}
@@ -1805,15 +1845,40 @@ $('bkIn').addEventListener('click', () => {
   try { const n = restoreJSON($('bkText').value.trim()); $('bkMsg').textContent = `${n}件を読み込みました。画面を読み直します。`; setTimeout(() => location.reload(), 800); }
   catch (e) { $('bkMsg').textContent = '読み込めませんでした：' + e.message; }
 });
+// ---------- 見積もり（案件）の一覧・新規作成 ----------
+const fmtDate = t => { if (!t) return ''; const d = new Date(t); return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+function renderProjects() {
+  const L = PROJECTS.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  $('prjList').innerHTML = L.length ? L.map(p => `<div class="isscard prj"><div><a href="#p-${esc(p.id)}"><b>${esc(p.name || '(名前なし)')}</b></a><br><small>${p.title ? esc(p.title) + '　' : '図面なし　'}更新 ${esc(fmtDate(p.updatedAt))}</small></div>
+    <div class="ctrl"><a class="btnlink" href="#p-${esc(p.id)}">開く</a><button type="button" class="ghost" data-prj="ren" data-id="${esc(p.id)}">名前を変える</button><button type="button" class="ghost" data-prj="dup" data-id="${esc(p.id)}">複製</button><button type="button" class="ghost" data-prj="del" data-id="${esc(p.id)}">削除</button></div></div>`).join('')
+    : '<p class="note">保存した見積もりはまだありません。名前を入れて「新規作成」を押してください。</p>';
+}
+function copyProject(from, to) { for (const k of raw.keys()) if (k.startsWith(`p:${from}:`)) raw.set(`p:${to}:` + k.slice(from.length + 3), raw.get(k)); }
+$('prjNew').addEventListener('click', () => {
+  const name = $('prjName').value.trim(); if (!name) { $('prjMsg').textContent = '見積もりの名前を入れてください（例：○○様 ぶどう棚）'; $('prjName').focus(); return; }
+  const id = newId(); PROJECTS.push({ id, name, createdAt: Date.now(), updatedAt: Date.now() }); saveProjects(); $('prjName').value = ''; location.hash = '#p-' + id;
+});
+$('prjName').addEventListener('keydown', e => { if (e.key === 'Enter') $('prjNew').click(); });
+$('prjList').addEventListener('click', e => {
+  const b = e.target.closest('button[data-prj]'); if (!b) return; const p = PROJECTS.find(x => x.id === b.dataset.id); if (!p) return;
+  if (b.dataset.prj === 'ren') { const card = b.closest('.prj'); card.innerHTML = `<div class="ctrl" style="flex:1"><input type="text" id="renIn" value="${esc(p.name)}" style="flex:1" aria-label="新しい名前"><button type="button" id="renOk">変更</button><button type="button" class="ghost" id="renNo">やめる</button></div>`;
+    $('renIn').focus(); $('renOk').onclick = () => { const v = $('renIn').value.trim(); if (v) { p.name = v; saveProjects(); } renderProjects(); }; $('renNo').onclick = renderProjects;
+    $('renIn').onkeydown = ev => { if (ev.key === 'Enter') $('renOk').click(); }; }
+  if (b.dataset.prj === 'dup') { const id = newId(); copyProject(p.id, id); PROJECTS.push(Object.assign({}, p, { id, name: p.name + 'のコピー', createdAt: Date.now(), updatedAt: Date.now() })); saveProjects(); renderProjects(); }
+  if (b.dataset.prj === 'del') { const card = b.closest('.prj'); if (card.dataset.confirm) { for (const k of raw.keys()) if (k.startsWith(`p:${p.id}:`)) raw.del(k); PROJECTS = PROJECTS.filter(x => x !== p); saveProjects(); renderProjects(); }
+    else { card.dataset.confirm = '1'; b.textContent = 'もう一度押すと削除'; b.classList.add('danger'); setTimeout(() => { if (card.isConnected) renderProjects(); }, 4000); } }
+});
 function route() {
-  const app = location.hash === '#estimate';
-  document.body.classList.toggle('start', !app);
-  if (app) { if (A) { renderAll(); if (MAP) setTimeout(() => MAP.invalidateSize(), 50); } }
-  else renderStart();
+  const m = location.hash.match(/^#p-([a-z0-9]+)$/), id = m && PROJECTS.some(p => p.id === m[1]) ? m[1] : null;
+  if (location.hash === '#estimate') { const last = PROJECTS.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0]; location.hash = last ? '#p-' + last.id : ''; return; } // 以前のURL
+  if (id !== CUR && id) { location.reload(); return; } // 別の見積もりを開く: 読み直して、その見積もりの保存内容だけを使う
+  document.body.classList.toggle('start', !id);
+  if (id) { const p = PROJECTS.find(x => x.id === id); $('prjTitle').textContent = p.name; document.title = p.name + '｜設備施工見積もり作成アプリ'; if (A) { renderAll(); if (MAP) setTimeout(() => MAP.invalidateSize(), 50); } }
+  else { document.title = '設備施工見積もり作成アプリ'; renderStart(); renderProjects(); }
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
-if (!loadSaved()) loadSample();
+if (CUR) loadSaved();
 if (!A) document.body.classList.add('nodoc');
 route();
 }
