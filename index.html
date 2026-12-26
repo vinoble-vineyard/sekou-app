@@ -88,8 +88,9 @@ body.start>header,body.start>main,body.start>footer.appfoot{display:none}body:no
 #startPage .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:16px}
 .isscard{display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:8px 0}.isscard.def{border-color:var(--accent)}
 .isscard .tag{display:inline-block;margin-left:8px;font-size:11px;background:var(--accent);color:#fff;border-radius:6px;padding:1px 6px}
-.backlink{display:inline-block;margin-bottom:6px;font-size:14px}.ghostlink{font-size:14px}
+.backlink{display:inline-block;margin-bottom:6px;font-size:14px;color:inherit;opacity:.85}.ghostlink{font-size:14px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:9999;max-width:90vw}
+#nodocMsg{display:none}body.nodoc #nodocMsg{display:block;margin-top:16px;padding:14px 18px;border-radius:12px;background:var(--accent);color:#fff;font-size:16px}body.nodoc #nodocMsg b{display:block;font-size:18px}body.nodoc>main{display:none}
 .pin3 span{display:block;width:26px;height:26px;border-radius:50%;background:var(--accent);border:3px solid #fff;box-shadow:0 1px 6px #0008;cursor:grab}
 td.chg{color:var(--accent);font-weight:700}
 footer{padding:20px 0 40px;color:var(--ink3);font-size:13px}
@@ -167,8 +168,9 @@ table.koji tr.tot td{font-weight:700;font-size:16px}
   <div><a class="backlink" href="#">← スタートページへ</a><h1>JW CAD図面から<br>立面図と見積りを作る</h1>
   <p>JWWファイルを読み込むと、凡例の記号から柱やアンカーを数え、外周線と幹線から延長と面積を測り、立面図・断面図・3D図面と見積書を自動で作ります。試作版です。</p></div>
   <div id="drop"><div>JWWファイルをここにドロップ</div>
-    <div class="btns"><label class="fbtn">ファイルを選ぶ<input id="file" type="file" accept=".jww"></label><button id="sampleBtn" class="ghost" type="button" hidden>サンプル図面に戻す</button></div>
+    <div class="btns"><label class="fbtn">ファイルを選ぶ<input id="file" type="file"></label><button id="sampleBtn" class="ghost" type="button" hidden>サンプル図面に戻す</button></div>
     <p id="err" role="alert"></p></div>
+  <div id="nodocMsg"><b>まずJWWファイルを選んでください。</b>「ファイルを選ぶ」を押すか、ファイルをドロップすると、平面図・立面図・3D・資材の数量・見積りが出ます。次からは最後に開いた図面が自動で出ます。</div>
 </div></header>
 <main class="wrap">
   <div id="meta"></div>
@@ -523,8 +525,10 @@ function load(u8, name) {
     doc = JWW.parse(u8); A = JWW.analyze(doc); fileName = name; applyCornerAdds(); EST = null; CT = null;
     loadSiteLater = true; { const C = cuts(); viewMode = C.length ? 'cut' : 'side'; viewIdx = C.length ? C.reduce((bi, c, i) => c.L > C[bi].L ? i : bi, 0) : 0; }
     $('err').textContent = '';
+    document.body.classList.remove('nodoc');
     renderAll();
-  } catch (e) { $('err').textContent = '読み込みエラー: ' + e.message; console.error(e); }
+    $('err').textContent = '読み込みました：' + name;
+  } catch (e) { $('err').textContent = `「${name}」を読み込めませんでした（${e.message}）。JW CADで保存した .jww ファイルか確かめてください。`; console.error(e); if (!A) document.body.classList.add('nodoc'); }
 }
 
 function memberColor(i) { return COLORS[i % COLORS.length]; }
@@ -1653,14 +1657,19 @@ function ctClick(e) {
 }
 
 // ---------- イベント ----------
-$('file').addEventListener('change', async e => { const f = e.target.files[0]; if (!f) return; const u = new Uint8Array(await f.arrayBuffer()); load(u, f.name); if (A) saveDrawing(u, f.name); });
+async function openFile(f) {
+  if (!f) return; $('err').textContent = `「${f.name}」を読み込んでいます…`;
+  let u; try { u = new Uint8Array(await f.arrayBuffer()); } catch (e) { $('err').textContent = `「${f.name}」を開けませんでした（${e.message || e}）`; return; }
+  const before = A; load(u, f.name); if (A && A !== before) saveDrawing(u, f.name);
+}
+$('file').addEventListener('change', e => { openFile(e.target.files[0]); e.target.value = ''; });
 // 最後に開いた図面をブラウザに保存し、次に開いたとき・データを移したときに自動で読み込む
 function saveDrawing(u, name) { if (u.length > 3e6) return; let b = ''; for (let i = 0; i < u.length; i += 0x8000) b += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); store.set('drawing:last', { name, b64: btoa(b) }); }
 function loadSaved() { const d = store.get('drawing:last', null); if (!d || !d.b64) return false; try { const b = atob(d.b64), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); load(u, d.name); return !!A; } catch (e) { return false; } }
 const dz = $('drop');
 dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
 dz.addEventListener('dragleave', () => dz.classList.remove('over'));
-dz.addEventListener('drop', async e => { e.preventDefault(); dz.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) load(new Uint8Array(await f.arrayBuffer()), f.name); });
+dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('over'); openFile(e.dataTransfer.files[0]); });
 $('sampleBtn').addEventListener('click', loadSample);
 $('viewSel').addEventListener('change', e => { const [m, i] = e.target.value.split(':'); viewMode = m; viewIdx = +i; renderElev(); renderPlan(); });
 $('shelf').value = params.shelf;
@@ -1774,6 +1783,7 @@ function route() {
 }
 window.addEventListener('hashchange', route);
 if (!loadSaved()) loadSample();
+if (!A) document.body.classList.add('nodoc');
 route();
 }
 </script><script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#shelf').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
