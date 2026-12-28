@@ -97,6 +97,7 @@ body.start>header,body.start>main,body.start>footer.appfoot{display:none}body:no
 dialog.dlg{border:0;border-radius:16px;padding:20px 22px;width:min(880px,94vw);max-height:90vh;overflow:auto;background:var(--card,#fff);color:var(--ink);box-shadow:0 10px 40px #0006}dialog.dlg::backdrop{background:#0008}.dlghead{display:flex;justify-content:space-between;align-items:center;gap:12px}.dlghead h3{margin:0}
 .sheetbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;grid-column:1/-1}.sheettab{background:transparent;border:1px solid currentColor;color:inherit;opacity:.75}.sheettab.on{background:var(--accent);border-color:var(--accent);color:#fff;opacity:1}button.small{padding:4px 10px;font-size:13px}
 .postpal{margin-top:10px;padding:10px 12px;border:1px dashed var(--line);border-radius:12px}.postpal .note{display:block;margin:4px 0 8px}.palrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.palchip{display:inline-flex;align-items:center;gap:6px;background:var(--card);color:var(--ink);border:1px solid var(--line);cursor:grab}.palchip.on{outline:3px solid var(--accent)}.palchip i{width:12px;height:12px;border-radius:50%;display:inline-block}#plan.placing{cursor:crosshair}#plan .manpost{cursor:pointer}
+[hidden]{display:none!important}#loginForm input{font-size:16px;padding:10px 12px;min-width:220px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
 .pin3 span{display:block;width:26px;height:26px;border-radius:50%;background:var(--accent);border:3px solid #fff;box-shadow:0 1px 6px #0008;cursor:grab}
 td.chg{color:var(--accent);font-weight:700}
 footer{padding:20px 0 40px;color:var(--ink3);font-size:13px}
@@ -163,6 +164,9 @@ table.koji tr.tot td{font-weight:700;font-size:16px}
   <div class="hero"><h1>設備施工見積もり作成アプリ</h1>
     <p>JW CADの図面から、立面図・資材の数量・施工見積り・見積書・請求書・工事請負契約書を作ります。</p>
     <div class="newprj"><input type="text" id="prjName" placeholder="見積もりの名前（例：○○様 ぶどう棚）" aria-label="見積もりの名前"><button type="button" id="prjNew" class="bigbtn">新規作成</button></div><p id="prjMsg" class="note"></p></div>
+  <div class="card" id="loginBox"><h2>ログイン</h2><p id="syncLine" class="lead"></p>
+    <form id="loginForm" class="ctrl"><input id="mail" type="email" autocomplete="username" placeholder="メールアドレス" aria-label="メールアドレス"><input id="pass" type="password" autocomplete="current-password" placeholder="パスワード" aria-label="パスワード"><button type="submit">ログイン</button><button type="button" id="forgot" class="ghost">パスワードを忘れた</button></form>
+    <div id="loggedIn" class="ctrl" hidden><span id="who"></span><button type="button" id="syncBtn" class="ghost">今すぐ同期</button><button type="button" id="logout" class="ghost">ログアウト</button></div><p id="loginErr" class="note"></p></div>
   <div class="card"><h2>保存した見積もり</h2><p class="lead">見積もりは名前ごとに保存されます。図面・現場の位置・見積り・契約書は、見積もりごとに別々です。名前を押すと続きから開きます。</p><div id="prjList"></div></div>
   <div class="card"><h2>発行者マスター</h2><p class="lead">見積書・請求書・契約書・変更理由書に印字する発行者（受注者）を登録します。複数登録でき、見積もりごとに選べます。「既定」の発行者が最初に選ばれます。</p>
     <div id="issList"></div><div class="ctrl"><button type="button" id="issAdd">発行者を新しく登録</button></div></div>
@@ -171,10 +175,11 @@ table.koji tr.tot td{font-weight:700;font-size:16px}
   <dialog id="bkDlg" class="dlg" aria-labelledby="bkH"><div class="dlghead"><h3 id="bkH">保存データの引っ越し</h3><button type="button" class="ghost dlgx" data-close="bkDlg" aria-label="閉じる">閉じる</button></div><p class="lead">保存した見積もり（図面・地図の位置合わせ・見積り・契約書）と発行者は、このブラウザの中だけに保存されます。別の開き方（ファイルとURL）や別のパソコンに移すときは、元の画面で「書き出す」、移す先で「読み込む」を使います。読み込むと、同じ項目は上書きされます。</p>
     <div class="ctrl"><button type="button" id="bkOut">書き出す</button><label class="ghost">ファイルを選ぶ<input type="file" id="bkFile" accept=".json,application/json"></label><button type="button" id="bkIn" class="ghost">読み込む</button></div>
     <textarea id="bkText" rows="3" style="width:100%;margin-top:8px" placeholder="書き出したファイルを選ぶか、書き出した文字をここに貼り付けて「読み込む」"></textarea><p id="bkMsg" class="note"></p></dialog>
-  <p class="note">入力した内容はこのブラウザの中だけに保存します。</p>
+  <p id="storeWarn" class="warn" hidden></p>
+  <p id="storeInfo" class="note"></p>
 </section>
 <header><div class="wrap">
-  <div><a class="backlink" href="#">← スタートページへ（見積もりの一覧）</a><div id="prjTitle" class="prjtitle"></div><h1>JW CAD図面から<br>立面図と見積りを作る</h1>
+  <div><a class="backlink" href="#">← スタートページへ（見積もりの一覧）</a><div id="prjTitle" class="prjtitle"></div><div id="syncHead" class="note"></div><h1>JW CAD図面から<br>立面図と見積りを作る</h1>
   <p>JWWファイルを読み込むと、凡例の記号から柱やアンカーを数え、外周線と幹線から延長と面積を測り、立面図・断面図・3D図面と見積書を自動で作ります。試作版です。</p></div>
   <div id="drop"><div>JWWファイルをここにドロップ</div>
     <div class="btns"><label class="fbtn">ファイルを選ぶ<input id="file" type="file"></label><button id="sampleBtn" class="ghost" type="button" hidden>サンプル図面に戻す</button></div>
@@ -559,10 +564,18 @@ const raw = { get(k) { try { return localStorage.getItem('jwtana:' + k); } catch
 let CUR = (location.hash.match(/^#p-([a-z0-9]+)$/) || [])[1] || null; // 開いている見積もりのid
 const pkey = k => CUR && PER_PROJECT.test(k) ? `p:${CUR}:${k}` : k;
 const store = { get(k, d) { let v = raw.get(pkey(k)); if (v == null && CUR && k === 'params') v = raw.get(k); try { return v ? JSON.parse(v) : d; } catch (e) { return d; } },
-  set(k, v) { const ok = raw.set(pkey(k), JSON.stringify(v)); if (!ok) { const e = document.getElementById('err'); if (e) e.textContent = 'ブラウザの保存容量がいっぱいで保存できませんでした。使わない見積もりを削除するか、「書き出す」で控えを取ってから整理してください。'; } if (CUR && PER_PROJECT.test(k)) touchProject(); return ok; } };
+  set(k, v) { const ok = raw.set(pkey(k), JSON.stringify(v)); if (/^(issuers|issuerDefault|price|tripRates)$/.test(k) && typeof SYNC_global === 'function') SYNC_global(); if (!ok) { const e = document.getElementById('err'); if (e) e.textContent = 'ブラウザの保存容量がいっぱいで保存できませんでした。使わない見積もりを削除するか、「書き出す」で控えを取ってから整理してください。'; } if (CUR && PER_PROJECT.test(k)) touchProject(); return ok; } };
 let PROJECTS = (() => { try { return JSON.parse(raw.get('projects')) || []; } catch (e) { return []; } })();
-function saveProjects() { raw.set('projects', JSON.stringify(PROJECTS)); }
-function touchProject(extra) { const p = PROJECTS.find(x => x.id === CUR); if (!p) return; p.updatedAt = Date.now(); if (extra) Object.assign(p, extra); clearTimeout(touchProject.t); touchProject.t = setTimeout(saveProjects, 300); }
+function saveProjects() { const ok = raw.set('projects', JSON.stringify(PROJECTS)); if (!ok) storageWarn('見積もりの一覧を保存できませんでした（ブラウザの保存容量がいっぱいです）。'); return ok; }
+function storageWarn(t) { const el = document.getElementById('storeWarn'); if (el) { el.textContent = t + '「保存データの引っ越し」で書き出して控えを取ってください。'; el.hidden = false; } }
+// 図面（大きい）は IndexedDB に保存する。localStorage は 5MB ほどしかなく、同じサイトの別アプリとも共有のため
+const IDB = (() => { let P = null; const db = () => P || (P = new Promise((res, rej) => { try { const r = indexedDB.open('jwtana', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } }));
+  const tx = (mode, fn) => db().then(d => new Promise((res, rej) => { const t = d.transaction('kv', mode), q = fn(t.objectStore('kv')); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); }));
+  return { get: k => tx('readonly', s => s.get(k)), set: (k, v) => tx('readwrite', s => s.put(v, k)), del: k => tx('readwrite', s => s.delete(k)), keys: () => tx('readonly', s => s.getAllKeys()) }; })();
+async function idbMove(k) { // localStorage の図面を IndexedDB へ移す。IndexedDB に入ったのを確かめてから localStorage から外す
+  const v = raw.get(k); if (v == null) return; try { const o = JSON.parse(v); await IDB.set(k, o); const back = await IDB.get(k); if (back && back.b64 && back.b64.length === o.b64.length) raw.del(k); } catch (e) {} }
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {} // ブラウザが自動で消さないように頼む
+function touchProject(extra) { const p = PROJECTS.find(x => x.id === CUR); if (!p) return; p.updatedAt = Date.now(); if (extra) Object.assign(p, extra); clearTimeout(touchProject.t); touchProject.t = setTimeout(() => { saveProjects(); if (typeof SYNC_push === 'function') SYNC_push(); }, 300); }
 function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 // 以前（見積もりごとに分ける前）の保存内容を1件目の見積もりとして引き継ぐ（元の内容は消さない）
 function migrateLegacy() {
@@ -573,13 +586,21 @@ function migrateLegacy() {
     try { const d = JSON.parse(raw.get('drawing:last') || 'null');
       if (d && d.b64) { const b = atob(d.b64), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); title = JWW.analyze(JWW.parse(u)).info.title || d.name; }
       const e = legacy.find(k => k.startsWith('est:')); name = title || (e && e.slice(4)) || name; } catch (e) {}
-    for (const k of legacy.concat(raw.get('params') ? ['params'] : [])) raw.set(`p:${id}:${k}`, raw.get(k));
+    let ok = true; for (const k of legacy.concat(raw.get('params') ? ['params'] : [])) ok = raw.set(`p:${id}:${k}`, raw.get(k)) && ok;
+    PROJECTS.push({ id, name, title, createdAt: Date.now(), updatedAt: Date.now(), migrated: true }); ok = saveProjects() && ok;
+    if (!ok) { storageWarn('以前のデータを見積もりへ移せませんでした。元のデータはそのまま残しています。'); return; } // 全部写せたときだけ元を外す
     for (const k of legacy) raw.del(k); // 見積もりへ移したので、元の場所からは外す（書き出しに二重に入らないように）
-    PROJECTS.push({ id, name, title, createdAt: Date.now(), updatedAt: Date.now(), migrated: true }); saveProjects();
   }
   raw.set('legacyDone', '1');
 }
 migrateLegacy();
+// 一覧から外れてしまった見積もり（保存の中身は残っている）を一覧に戻す。中身は変えない
+function recoverOrphans(keys) { let n = 0; const ids = new Set(); for (const k of keys) { const m = k.match(/^p:([a-z0-9]+):/); if (m) ids.add(m[1]); }
+  for (const id of ids) if (!PROJECTS.some(p => p.id === id)) { let name = '見つかった見積もり', title = '';
+    try { const e = JSON.parse(raw.get(`p:${id}:est`) || 'null') || JSON.parse(raw.get(raw.keys().find(k => k.startsWith(`p:${id}:est:`)) || '') || 'null'); if (e) { title = e.title || ''; name = [e.client, e.title].filter(Boolean).join(' ') || name; } } catch (e) {}
+    PROJECTS.push({ id, name: name + '（復元）', title, createdAt: Date.now(), updatedAt: 0, recovered: true }); n++; }
+  if (n) saveProjects(); return n; }
+recoverOrphans(raw.keys());
 if (CUR && !PROJECTS.some(p => p.id === CUR)) CUR = null;
 
 // ----- 仮単価（すべて仮定。実際の単価に置き換えてください） -----
@@ -1795,15 +1816,18 @@ $('file').addEventListener('change', e => { openFile(e.target.files[0]); e.targe
 // 最後に開いた図面をブラウザに保存し、次に開いたとき・データを移したときに自動で読み込む
 let ADD_SHEET = false;
 const dKey = i => i ? 'drawing:' + i : 'drawing:last';
-function saveDrawing(u, name, i = 0) { if (u.length > 3e6) return; let b = ''; for (let k = 0; k < u.length; k += 0x8000) b += String.fromCharCode.apply(null, u.subarray(k, k + 0x8000)); store.set(dKey(i), { name, b64: btoa(b) }); }
-function removeSheet(i) { if (!CUR || i === 0 || !SHEETS[i]) return; raw.del(pkey(dKey(i))); raw.del(pkey('manual:' + i)); if (EST) { EST.sections = EST.sections.filter(x => x.sheet !== i); if (!EST.sections.length) EST.sections.push(newSection('A棚施工')); saveEst(); }
+async function saveDrawing(u, name, i = 0) { if (u.length > 2e7) return; let b = ''; for (let k = 0; k < u.length; k += 0x8000) b += String.fromCharCode.apply(null, u.subarray(k, k + 0x8000)); const o = { name, b64: btoa(b) }, k = pkey(dKey(i));
+  try { await IDB.set(k, o); const back = await IDB.get(k); if (back && back.b64.length === o.b64.length) { raw.del(k); if (CUR) touchProject(); return; } } catch (e) {}
+  store.set(dKey(i), o); } // IndexedDB が使えないときは今までどおり
+async function getDrawing(i) { const k = pkey(dKey(i)); try { const v = await IDB.get(k); if (v && v.b64) return v; } catch (e) {} return store.get(dKey(i), null); }
+function removeSheet(i) { if (!CUR || i === 0 || !SHEETS[i]) return; raw.del(pkey(dKey(i))); IDB.del(pkey(dKey(i))).catch(() => {}); raw.del(pkey('manual:' + i)); if (EST) { EST.sections = EST.sections.filter(x => x.sheet !== i); if (!EST.sections.length) EST.sections.push(newSection('A棚施工')); saveEst(); }
   if (SHEET === i) switchSheet(0); SHEETS.length = i; touchProject({ title: SHEETS.map(o => o.A.info.title || o.fileName).join('／') }); saveProjects(); renderSheets(); renderAll(); }
 function renderSheets() { const el = $('sheetBar'); if (!el) return; if (!CUR || !A) { el.innerHTML = ''; return; }
   el.innerHTML = SHEETS.map((o, i) => o ? `<button type="button" class="sheettab${i === SHEET ? ' on' : ''}" data-sheet="${i}">図面${i + 1}：${esc(o.A.info.title || o.fileName)}</button>${i ? `<button type="button" class="ghost small" data-sheetdel="${i}" title="この図面を外す">外す</button>` : ''}` : '').join('') +
     (SHEETS.length < 2 ? '<button type="button" class="ghost" id="addSheet">＋ 2枚目の図面を追加（同じ契約で畑が2枚のとき）</button>' : '') +
     (SHEETS.length > 1 ? '<span class="note">見積り・契約書・資材の数量は2枚分をまとめます。平面図・立面図・3D・地図は選んだ図面のものです。</span>' : ''); }
-function loadSaved() { const d = store.get('drawing:last', null); if (!d || !d.b64) return false; try { const b = atob(d.b64), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); load(u, d.name);
-    if (A && CUR) { const d2 = store.get(dKey(1), null); if (d2 && d2.b64) { const b2 = atob(d2.b64), u2 = new Uint8Array(b2.length); for (let i = 0; i < b2.length; i++) u2[i] = b2.charCodeAt(i);
+async function loadSaved() { const d = await getDrawing(0); if (!d || !d.b64) return false; const d2 = CUR ? await getDrawing(1) : null; try { const b = atob(d.b64), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); load(u, d.name);
+    if (A && CUR) { if (d2 && d2.b64) { const b2 = atob(d2.b64), u2 = new Uint8Array(b2.length); for (let i = 0; i < b2.length; i++) u2[i] = b2.charCodeAt(i);
       keepSheet(); const keep = SHEETS[0]; SHEET = 1; try { doc = JWW.parse(u2); fileName = d2.name; analyzeDoc(); keepSheet(); } catch (e) { SHEETS.length = 1; } SHEET = 0; doc = keep.doc; A = keep.A; fileName = keep.fileName; BASE_MEMBERS = keep.BASE_MEMBERS; } }
     renderSheets(); return !!A; } catch (e) { return false; } }
 $('sheetBar').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
@@ -1904,29 +1928,32 @@ $('startPage').addEventListener('click', e => {
   const act = b.dataset.issAct, id = b.dataset.id; if (!act) return;
   if (act === 'edit') { ISS_EDIT = Object.assign({}, ISSUERS.find(i => i.id === id)); renderStart(); $('issDlg').showModal(); }
   if (act === 'def') { ISSUER_DEFAULT = id; store.set('issuerDefault', id); renderStart(); }
-  if (act === 'del') { ISSUERS = ISSUERS.filter(i => i.id !== id); if (ISSUER_DEFAULT === id) { ISSUER_DEFAULT = ISSUERS[0]?.id || ''; store.set('issuerDefault', ISSUER_DEFAULT); } store.set('issuers', ISSUERS); renderStart(); }
+  if (act === 'del' && !b.dataset.confirm) { b.dataset.confirm = '1'; b.textContent = 'もう一度押すと削除'; b.classList.add('danger'); setTimeout(() => { if (b.isConnected) renderStart(); }, 4000); return; }
+  if (act === 'del') { SYNC_issDel(id); ISSUERS = ISSUERS.filter(i => i.id !== id); if (ISSUER_DEFAULT === id) { ISSUER_DEFAULT = ISSUERS[0]?.id || ''; store.set('issuerDefault', ISSUER_DEFAULT); } store.set('issuers', ISSUERS); renderStart(); }
 });
 // ---------- 保存データの引っ越し（別の開き方・別のパソコンへ移す） ----------
-function backupJSON() { const o = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('jwtana:')) o[k] = localStorage.getItem(k); } } catch (e) {} return JSON.stringify({ app: '設備施工見積もり作成アプリ', savedAt: new Date().toLocaleString('ja-JP'), data: o }); }
-function restoreJSON(txt) { const j = JSON.parse(txt); const d = j && j.data; if (!d || typeof d !== 'object') throw new Error('このアプリの書き出しデータではありません');
+async function backupJSON() { const o = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('jwtana:')) o[k] = localStorage.getItem(k); } } catch (e) {}
+  try { for (const k of await IDB.keys()) o['jwtana:' + k] = JSON.stringify(await IDB.get(k)); } catch (e) {} return JSON.stringify({ app: '設備施工見積もり作成アプリ', savedAt: new Date().toLocaleString('ja-JP'), data: o }); }
+async function restoreJSON(txt) { const j = JSON.parse(txt); const d = j && j.data; if (!d || typeof d !== 'object') throw new Error('このアプリの書き出しデータではありません');
   let n = 0, inP = [];
   for (const [k, v] of Object.entries(d)) { if (!k.startsWith('jwtana:') || typeof v !== 'string') continue;
     if (k === 'jwtana:projects') { try { inP = JSON.parse(v) || []; } catch (e) {} continue; }
     if (k === 'jwtana:legacyDone') continue;
-    localStorage.setItem(k, v); n++; }
+    if (/^jwtana:p:[a-z0-9]+:drawing:/.test(k)) { try { await IDB.set(k.slice(7), JSON.parse(v)); n++; continue; } catch (e) {} } // 図面は IndexedDB へ
+    if (!raw.set(k.slice(7), v)) throw new Error('ブラウザの保存容量がいっぱいで、途中までしか読み込めませんでした'); n++; }
   for (const p of inP) { const i = PROJECTS.findIndex(x => x.id === p.id); if (i < 0) PROJECTS.push(p); else if ((p.updatedAt || 0) > (PROJECTS[i].updatedAt || 0)) PROJECTS[i] = p; }
   saveProjects();
   if (!d['jwtana:projects']) raw.del('legacyDone'); // 見積もりごとに分ける前の書き出しファイル: 読み直したときに1件の見積もりとして取り込む
   return n; }
 $('bkOut').addEventListener('click', async () => {
-  const txt = backupJSON(), name = `見積もりアプリ_保存データ_${todayStr()}.json`; $('bkText').value = txt; let ok = false;
+  const txt = await backupJSON(), name = `見積もりアプリ_保存データ_${todayStr()}.json`; $('bkText').value = txt; let ok = false;
   try { const dl = window.claude ? await window.claude.use('downloads') : null; if (dl) { await dl.save({ filename: name, data: new Blob([txt], { type: 'application/json' }) }); ok = true; } } catch (e) {}
   if (!ok) { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'application/json' })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); } catch (e) {} }
   try { await navigator.clipboard.writeText(txt); $('bkMsg').textContent = 'ファイルに保存し、文字もコピーしました。移す先で「読み込む」を使ってください。'; } catch (e) { $('bkMsg').textContent = 'ファイルに保存しました（保存されない場合は、下の欄の文字をすべてコピーしてください）。'; }
 });
 $('bkFile').addEventListener('change', async e => { const f = e.target.files[0]; if (f) $('bkText').value = await f.text(); });
-$('bkIn').addEventListener('click', () => {
-  try { const n = restoreJSON($('bkText').value.trim()); $('bkMsg').textContent = `${n}件を読み込みました。画面を読み直します。`; setTimeout(() => location.reload(), 800); }
+$('bkIn').addEventListener('click', async () => {
+  try { const n = await restoreJSON($('bkText').value.trim()); $('bkMsg').textContent = `${n}件を読み込みました。画面を読み直します。`; setTimeout(() => location.reload(), 800); }
   catch (e) { $('bkMsg').textContent = '読み込めませんでした：' + e.message; }
 });
 // ---------- 見積もり（案件）の一覧・新規作成 ----------
@@ -1937,19 +1964,20 @@ function renderProjects() {
     <div class="ctrl"><a class="btnlink" href="#p-${esc(p.id)}">開く</a><button type="button" class="ghost" data-prj="ren" data-id="${esc(p.id)}">名前を変える</button><button type="button" class="ghost" data-prj="dup" data-id="${esc(p.id)}">複製</button><button type="button" class="ghost" data-prj="del" data-id="${esc(p.id)}">削除</button></div></div>`).join('')
     : '<p class="note">保存した見積もりはまだありません。名前を入れて「新規作成」を押してください。</p>';
 }
-function copyProject(from, to) { for (const k of raw.keys()) if (k.startsWith(`p:${from}:`)) raw.set(`p:${to}:` + k.slice(from.length + 3), raw.get(k)); }
+async function copyProject(from, to) { for (const k of raw.keys()) if (k.startsWith(`p:${from}:`)) raw.set(`p:${to}:` + k.slice(from.length + 3), raw.get(k));
+  try { for (const k of await IDB.keys()) if (String(k).startsWith(`p:${from}:`)) await IDB.set(`p:${to}:` + k.slice(from.length + 3), await IDB.get(k)); } catch (e) {} }
 $('prjNew').addEventListener('click', () => {
   const name = $('prjName').value.trim(); if (!name) { $('prjMsg').textContent = '見積もりの名前を入れてください（例：○○様 ぶどう棚）'; $('prjName').focus(); return; }
-  const id = newId(); PROJECTS.push({ id, name, createdAt: Date.now(), updatedAt: Date.now() }); saveProjects(); $('prjName').value = ''; location.hash = '#p-' + id;
+  const id = newId(); PROJECTS.push({ id, name, createdAt: Date.now(), updatedAt: Date.now() }); saveProjects(); SYNC_push(); $('prjName').value = ''; location.hash = '#p-' + id;
 });
 $('prjName').addEventListener('keydown', e => { if (e.key === 'Enter') $('prjNew').click(); });
 $('prjList').addEventListener('click', e => {
   const b = e.target.closest('button[data-prj]'); if (!b) return; const p = PROJECTS.find(x => x.id === b.dataset.id); if (!p) return;
   if (b.dataset.prj === 'ren') { const card = b.closest('.prj'); card.innerHTML = `<div class="ctrl" style="flex:1"><input type="text" id="renIn" value="${esc(p.name)}" style="flex:1" aria-label="新しい名前"><button type="button" id="renOk">変更</button><button type="button" class="ghost" id="renNo">やめる</button></div>`;
-    $('renIn').focus(); $('renOk').onclick = () => { const v = $('renIn').value.trim(); if (v) { p.name = v; saveProjects(); } renderProjects(); }; $('renNo').onclick = renderProjects;
+    $('renIn').focus(); $('renOk').onclick = () => { const v = $('renIn').value.trim(); if (v) { p.name = v; p.updatedAt = Date.now(); saveProjects(); SYNC_push(); } renderProjects(); }; $('renNo').onclick = renderProjects;
     $('renIn').onkeydown = ev => { if (ev.key === 'Enter') $('renOk').click(); }; }
-  if (b.dataset.prj === 'dup') { const id = newId(); copyProject(p.id, id); PROJECTS.push(Object.assign({}, p, { id, name: p.name + 'のコピー', createdAt: Date.now(), updatedAt: Date.now() })); saveProjects(); renderProjects(); }
-  if (b.dataset.prj === 'del') { const card = b.closest('.prj'); if (card.dataset.confirm) { for (const k of raw.keys()) if (k.startsWith(`p:${p.id}:`)) raw.del(k); PROJECTS = PROJECTS.filter(x => x !== p); saveProjects(); renderProjects(); }
+  if (b.dataset.prj === 'dup') { const id = newId(); copyProject(p.id, id).then(renderProjects); PROJECTS.push(Object.assign({}, p, { id, name: p.name + 'のコピー', createdAt: Date.now(), updatedAt: Date.now() })); saveProjects(); renderProjects(); setTimeout(SYNC_push, 500); }
+  if (b.dataset.prj === 'del') { const card = b.closest('.prj'); if (card.dataset.confirm) { for (const k of raw.keys()) if (k.startsWith(`p:${p.id}:`)) raw.del(k); IDB.keys().then(ks => ks.forEach(k => { if (String(k).startsWith(`p:${p.id}:`)) IDB.del(k); })).catch(() => {}); PROJECTS = PROJECTS.filter(x => x !== p); saveProjects(); SYNC_tomb(p.id); renderProjects(); }
     else { card.dataset.confirm = '1'; b.textContent = 'もう一度押すと削除'; b.classList.add('danger'); setTimeout(() => { if (card.isConnected) renderProjects(); }, 4000); } }
 });
 function route() {
@@ -1958,13 +1986,123 @@ function route() {
   if (id !== CUR && id) { location.reload(); return; } // 別の見積もりを開く: 読み直して、その見積もりの保存内容だけを使う
   document.body.classList.toggle('start', !id);
   if (id) { const p = PROJECTS.find(x => x.id === id); $('prjTitle').textContent = p.name; document.title = p.name + '｜設備施工見積もり作成アプリ'; if (A) { renderAll(); if (MAP) setTimeout(() => MAP.invalidateSize(), 50); } }
-  else { document.title = '設備施工見積もり作成アプリ'; renderStart(); renderProjects(); }
+  else { document.title = '設備施工見積もり作成アプリ'; renderStart(); renderProjects(); showStorage(); }
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
-if (CUR) loadSaved();
-if (!A) document.body.classList.add('nodoc');
-route();
+
+// ---------- ログインと、どの端末からでも同じ内容を見る（栽培管理アプリと同じ Firebase。保存先は users/{uid} の下の見積もり用の場所） ----------
+// 接続先（apiKey など）は公開してよい情報で、読み書きの制限は Firestore のルール（ログインした本人だけ）で行う。圃場のデータ（fields・settings）には触れない。
+const FIREBASE = { apiKey: 'AIzaSyDE4s7_8T1tCNpGkwvnSJ8zcLga1-rbJA8', authDomain: 'saibai-app.firebaseapp.com', projectId: 'saibai-app', appId: '1:792562456157:web:c096b333cbbe8ea44c1fb4' };
+const FB_SDK = 'https://www.gstatic.com/firebasejs/13.5.1/';
+const CHUNK = 700000; // 図面は1ドキュメント1MBの上限に収まるよう分けて保存
+let fb = null, fbUser = null, syncMsg = '', syncBusy = false;
+const syncState = () => { try { return JSON.parse(raw.get('sync')) || null; } catch (e) { return null; } };
+const setSyncState = v => raw.set('sync', JSON.stringify(v));
+const tombs = () => { try { return JSON.parse(raw.get('deleted')) || []; } catch (e) { return []; } };
+function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i += 97) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + '.' + str.length; }
+async function fbStart() {
+  if (fb) return fb; if (location.protocol === 'file:' && !window.FB_SDK_OVERRIDE) throw new Error('ファイル版ではログインできません（URL版をお使いください）');
+  const base = window.FB_SDK_OVERRIDE || FB_SDK;
+  const [a, u, d] = await Promise.all(['app', 'auth', 'firestore'].map(n => import(`${base}firebase-${n}.js`)));
+  const app = a.initializeApp(FIREBASE); // 栽培管理アプリと同じアプリ名（ログインも共通になる）
+  fb = Object.assign({}, u, d, { auth: u.getAuth(app), db: d.getFirestore(app) });
+  fb.onAuthStateChanged(fb.auth, u2 => { fbUser = u2; renderLogin(); if (u2) syncNow(true); });
+  return fb;
+}
+const home = () => [fb.db, 'users', fbUser.uid];
+function localBundle(id) { // 見積もり1件の保存内容（図面以外）
+  const kv = []; for (const k of raw.keys()) if (k.startsWith(`p:${id}:`) && !/:drawing:/.test(k)) kv.push({ k: k.slice(id.length + 3), v: raw.get(k) }); return kv; }
+async function pushProject(p) {
+  const st = syncState(); if (!fbUser || !st || st.uid !== fbUser.uid) return;
+  const kv = localBundle(p.id), draws = [];
+  for (const i of [0, 1]) { let d = null; try { d = await IDB.get(`p:${p.id}:${dKey(i)}`); } catch (e) {} if (!d) { try { d = JSON.parse(raw.get(`p:${p.id}:${dKey(i)}`) || 'null'); } catch (e) {} }
+    if (!d || !d.b64) continue; const ver = hash(d.b64), parts = Math.ceil(d.b64.length / CHUNK);
+    if ((st.files || {})[`${p.id}_${i}`] !== ver) { for (let n = 0; n < parts; n++) await fb.setDoc(fb.doc(...home(), 'sekouFiles', `${p.id}_${i}_${n}`), { b64: d.b64.slice(n * CHUNK, (n + 1) * CHUNK), ver });
+      st.files = st.files || {}; st.files[`${p.id}_${i}`] = ver; }
+    draws.push({ sheet: i, name: d.name, parts, ver }); }
+  const body = JSON.stringify(kv); if (body.length > 900000) throw new Error(`「${p.name}」の保存内容が大きすぎて送れません`);
+  await fb.setDoc(fb.doc(...home(), 'sekouProjects', p.id), { meta: JSON.stringify(p), kv: body, drawings: JSON.stringify(draws), updatedAt: p.updatedAt || 0, deleted: false });
+  st.pushed = st.pushed || {}; st.pushed[p.id] = p.updatedAt || 0; setSyncState(st);
+}
+async function pullProject(r) { // サーバーの見積もりで手元を置き換える（手元より新しいときだけ呼ぶ）
+  const meta = JSON.parse(r.meta), kv = JSON.parse(r.kv || '[]'), draws = JSON.parse(r.drawings || '[]'), id = meta.id;
+  const got = [];
+  for (const dw of draws) { let b64 = ''; for (let n = 0; n < dw.parts; n++) { const s = await fb.getDoc(fb.doc(...home(), 'sekouFiles', `${id}_${dw.sheet}_${n}`)); if (!s.exists() || s.data().ver !== dw.ver) throw new Error('図面の一部がまだ届いていません'); b64 += s.data().b64; } got.push([dw, b64]); }
+  // ここまで全部そろってから書き換える（途中で失敗しても手元は元のまま）
+  const keep = new Set(kv.map(x => x.k));
+  for (const k of raw.keys()) if (k.startsWith(`p:${id}:`) && !/:drawing:/.test(k) && !keep.has(k.slice(id.length + 3))) raw.del(k);
+  for (const { k, v } of kv) if (!raw.set(`p:${id}:${k}`, v)) throw new Error('ブラウザの保存容量がいっぱいです');
+  for (const [dw, b64] of got) { await IDB.set(`p:${id}:${dKey(dw.sheet)}`, { name: dw.name, b64 }); raw.del(`p:${id}:${dKey(dw.sheet)}`); }
+  if (!draws.some(d => d.sheet === 1)) { try { await IDB.del(`p:${id}:${dKey(1)}`); } catch (e) {} }
+  const i = PROJECTS.findIndex(x => x.id === id); meta.updatedAt = r.updatedAt; if (i < 0) PROJECTS.push(meta); else PROJECTS[i] = meta;
+  const st = syncState(); st.pushed = st.pushed || {}; st.pushed[id] = r.updatedAt; st.files = st.files || {}; for (const dw of draws) st.files[`${id}_${dw.sheet}`] = dw.ver; setSyncState(st);
+}
+async function removeLocal(id) { for (const k of raw.keys()) if (k.startsWith(`p:${id}:`)) raw.del(k); try { for (const k of await IDB.keys()) if (String(k).startsWith(`p:${id}:`)) await IDB.del(k); } catch (e) {} PROJECTS = PROJECTS.filter(x => x.id !== id); }
+async function syncGlobal(remote) {
+  const st = syncState(), gl = { issuers: ISSUERS, issuerDefault: ISSUER_DEFAULT, price: store.get('price', null), tripRates: store.get('tripRates', null) };
+  const delIds = new Set([...(st.issDel || []), ...JSON.parse((remote && remote.issuersDeleted) || '[]')]);
+  if (remote) { const rIss = JSON.parse(remote.issuers || '[]'), newer = (remote.updatedAt || 0) > (st.globalAt || 0);
+    for (const ri of rIss) { const i = ISSUERS.findIndex(x => x.id === ri.id); if (i < 0) ISSUERS.push(ri); else if (newer) ISSUERS[i] = ri; }
+    if (newer) { if (remote.issuerDefault) ISSUER_DEFAULT = remote.issuerDefault; for (const k of ['price', 'tripRates']) if (remote[k]) raw.set(k, remote[k]); } }
+  ISSUERS = ISSUERS.filter(x => !delIds.has(x.id)); raw.set('issuers', JSON.stringify(ISSUERS)); raw.set('issuerDefault', JSON.stringify(ISSUER_DEFAULT));
+  const at = Math.max(Date.now(), (remote && remote.updatedAt || 0) + 1);
+  await fb.setDoc(fb.doc(...home(), 'sekou', 'global'), { issuers: JSON.stringify(ISSUERS), issuerDefault: ISSUER_DEFAULT || '', price: JSON.stringify(gl.price), tripRates: JSON.stringify(gl.tripRates), issuersDeleted: JSON.stringify([...delIds]), updatedAt: at });
+  st.globalAt = at; st.globalDirty = false; st.issDel = [...delIds]; setSyncState(st);
+}
+async function syncNow(first) {
+  if (!fbUser || syncBusy) return; syncBusy = true; syncMsg = '同期しています…'; renderLogin(); let changedOpen = false, pulled = 0;
+  try {
+    let st = syncState(); if (!st || st.uid !== fbUser.uid) { st = { uid: fbUser.uid, email: fbUser.email, pushed: {}, files: {}, globalAt: 0, issDel: [] }; setSyncState(st); }
+    const snap = await fb.getDocs(fb.collection(...home(), 'sekouProjects')), remote = new Map(); snap.forEach(d => remote.set(d.id, d.data()));
+    // 消した見積もり（この端末で）をサーバーにも伝える
+    for (const t of tombs()) { const r = remote.get(t.id); if (!r || (!r.deleted && (r.updatedAt || 0) <= t.at)) { await fb.setDoc(fb.doc(...home(), 'sekouProjects', t.id), { deleted: true, updatedAt: t.at, meta: '{}', kv: '[]', drawings: '[]' }); remote.set(t.id, { deleted: true, updatedAt: t.at }); } }
+    raw.del('deleted');
+    for (const [id, r] of remote) { const loc = PROJECTS.find(x => x.id === id);
+      if (r.deleted) { if (loc && (loc.updatedAt || 0) <= r.updatedAt) { if (id === CUR) changedOpen = true; await removeLocal(id); } continue; }
+      if (!loc || (r.updatedAt || 0) > (loc.updatedAt || 0)) { await pullProject(r); pulled++; if (id === CUR) changedOpen = true; } }
+    saveProjects(); st = syncState();
+    for (const p of PROJECTS) { const r = remote.get(p.id); if (!r || r.deleted || (p.updatedAt || 0) > (r.updatedAt || 0) || (st.pushed || {})[p.id] !== (p.updatedAt || 0)) { if (r && !r.deleted && (r.updatedAt || 0) > (p.updatedAt || 0)) continue; await pushProject(p); } }
+    const g = await fb.getDoc(fb.doc(...home(), 'sekou', 'global')); await syncGlobal(g.exists() ? g.data() : null);
+    syncMsg = `同期しました（${new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })}）`;
+  } catch (e) { syncMsg = e.code === 'permission-denied' ? '保存先に読み書きできません（Firestoreのルールを確かめてください）。手元の内容はそのままです。' : e.code === 'resource-exhausted' ? '今日の無料枠を使い切りました。手元の内容はそのままで、あとで送ります。' : '同期できませんでした：' + (e.message || e.code || e) + '。手元の内容はそのままです。'; console.error(e); }
+  finally { syncBusy = false; }
+  renderLogin(); if (!CUR || document.body.classList.contains('start')) { renderProjects(); renderStart(); showStorage(); }
+  if (changedOpen) { if (!PROJECTS.some(p => p.id === CUR)) location.hash = ''; location.reload(); }
+  else if (pulled && document.body.classList.contains('start')) renderProjects();
+}
+let pushT = null;
+function SYNC_push() { if (!window.__syncReady || !fbUser) return; clearTimeout(pushT); pushT = setTimeout(() => syncNow(), 2500); }
+function SYNC_global() { if (!window.__syncReady) return; const st = syncState(); if (st) { st.globalDirty = true; setSyncState(st); } SYNC_push(); }
+function SYNC_tomb(id) { if (!window.__syncReady) return; const t = tombs(); t.push({ id, at: Date.now() }); raw.set('deleted', JSON.stringify(t)); SYNC_push(); }
+function SYNC_issDel(id) { if (!window.__syncReady) return; const st = syncState(); if (st) { st.issDel = [...new Set([...(st.issDel || []), id])]; setSyncState(st); } }
+function renderLogin() { const el = $('loginBox'); if (!el) return;
+  el.querySelector('#loginForm').hidden = !!fbUser; el.querySelector('#loggedIn').hidden = !fbUser;
+  $('who').textContent = fbUser ? `${fbUser.email} でログインしています。見積もり・図面・発行者は、ログインしたどの端末からでも同じ内容を見られます。` : '';
+  $('syncLine').textContent = syncMsg || (fbUser ? '' : syncState() ? 'ログアウトしています。変更はこの端末だけに保存されます。' : 'ログインすると、見積もりと発行者をネット上にも保存し、どの端末・ブラウザからでも同じ内容を見られます（栽培管理アプリと同じアカウント）。');
+  const h = $('syncHead'); if (h) h.textContent = fbUser ? '☁ ' + (syncMsg || '同期中') : ''; }
+$('loginForm').addEventListener('submit', async e => { e.preventDefault(); $('loginErr').textContent = '';
+  try { await fbStart(); await fb.signInWithEmailAndPassword(fb.auth, $('mail').value.trim(), $('pass').value); $('pass').value = ''; }
+  catch (err) { const c = err.code || ''; $('loginErr').textContent = /invalid-credential|wrong-password|user-not-found|invalid-email/.test(c) ? 'メールアドレスかパスワードが違います。' : c === 'auth/too-many-requests' ? '何度も失敗したため、しばらく待ってからお試しください。' : 'ログインできませんでした：' + (err.message || c); } });
+$('forgot').addEventListener('click', async () => { const mail = $('mail').value.trim(); if (!mail) { $('loginErr').textContent = 'メールアドレスを入れてから押してください。'; return; }
+  try { await fbStart(); await fb.sendPasswordResetEmail(fb.auth, mail); $('loginErr').textContent = '登録済みのアドレスなら、パスワードを決め直すメールが届きます。'; } catch (e) { $('loginErr').textContent = 'メールを送れませんでした。'; } });
+$('logout').addEventListener('click', async () => { if (fb) await fb.signOut(fb.auth); syncMsg = ''; renderLogin(); });
+$('syncBtn').addEventListener('click', () => syncNow());
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && fbUser && Date.now() - (syncNow.last || 0) > 30000) { syncNow.last = Date.now(); syncNow(); } });
+addEventListener('online', () => { if (fbUser) syncNow(); });
+window.__syncReady = true;
+renderLogin();
+if (syncState() && location.protocol !== 'file:' || window.FB_SDK_OVERRIDE) fbStart().catch(() => {}); // 前にログインした端末では自動でつなぐ
+(async () => {
+  try { recoverOrphans(await IDB.keys()); } catch (e) {} // 図面だけ残っている見積もりも一覧に戻す
+  if (CUR) { await idbMove(pkey(dKey(0))); await idbMove(pkey(dKey(1))); await loadSaved(); }
+  if (!A) document.body.classList.add('nodoc');
+  route();
+  for (const k of raw.keys()) if (/^p:[a-z0-9]+:drawing:/.test(k)) await idbMove(k); // 残りの図面も IndexedDB へ（容量を空ける）
+  showStorage();
+})();
+async function showStorage() { const el = $('storeInfo'); if (!el) return; let ls = 0; for (const k of raw.keys()) ls += (k.length + (raw.get(k) || '').length) * 2; let nd = 0; try { nd = (await IDB.keys()).length; } catch (e) {}
+  el.textContent = `このブラウザに保存：見積もり ${PROJECTS.length}件・発行者 ${ISSUERS.length}件・図面 ${nd}枚（文字データ 約${Math.round(ls / 1024)}KB）。保存はブラウザとアプリのウィンドウごとに別です（Safari本体・Dockに追加したアプリ・プライベートウインドウ・ファイル版では、それぞれ別の保存になります）。`; }
 }
 </script><script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#shelf').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body></html>
